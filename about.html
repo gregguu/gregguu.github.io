@@ -2,22 +2,40 @@
 layout: default
 title: About
 permalink: /about/
-description: Background, skills and interests of Gregory Guzman, Computer Science student at John Abbott College.
+description: Gregory Guzman, Computer Science student at John Abbott College and founder of SystemBuddy.
 ---
 {% assign profile = site.data.profile %}
 {% assign extras = site.data.extras %}
 <article class="wrap about">
   <header class="page-head">
     <h1>About me</h1>
-    <p class="lede">I'm {{ profile.name }}, a {{ profile.program }} student at {{ profile.school }}. I like building systems that a lot of people use at the same time, whether that's a game server or a help desk.</p>
+    <p class="lede">{{ profile.program }} at {{ profile.school }}. I build things lots of people use at once: game servers, games and a help desk.</p>
   </header>
 
-  <section class="about__block" aria-labelledby="background-title">
-    <h2 id="background-title">Background</h2>
-    <div class="prose">
-      <p>Minecraft is where I started programming more than ten years ago, and I still build for it. My current Minecraft network runs across several servers, so a lot of my work is about keeping players, guilds and economies in sync between them with Redis and MySQL.</p>
-      <p>At {{ profile.school }} I've added the parts a hobby doesn't teach on its own: object-oriented design, database modelling, web and mobile development, ASP.NET Core, and working on a team with pull requests and code review.</p>
-      <p>I also run my own business, <a href="{{ profile.links.business }}">SystemBuddy</a>, an IT service and operations platform for help desks, IT teams and HR.</p>
+  <section class="about__block" aria-labelledby="path-title">
+    <h2 id="path-title">How I got here</h2>
+    <ol class="path">
+      {% for step in site.data.path %}
+      <li>
+        <p class="path__when">{{ step.when }}</p>
+        <h3>{{ step.title }}</h3>
+        <p>{{ step.text }}</p>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section class="about__block" aria-labelledby="sb-title">
+    <h2 id="sb-title">SystemBuddy</h2>
+    <div>
+      <p class="about__short">My business: help desk, IT operations and HR in one platform, in English or French.</p>
+      <ul class="keys">
+        <li>Service desk</li>
+        <li>IT operations</li>
+        <li>People and HR</li>
+        <li>Security checks</li>
+      </ul>
+      <p class="about__link"><a href="{{ profile.links.business }}">systembuddy.net</a></p>
     </div>
   </section>
 
@@ -27,54 +45,32 @@ description: Background, skills and interests of Gregory Guzman, Computer Scienc
       {% for group in site.data.skills %}
       <div>
         <dt>{{ group.group }}</dt>
-        <dd>{{ group.items | join: ", " }}</dd>
+        <dd><ul class="keys">{% for item in group.items %}<li>{{ item }}</li>{% endfor %}</ul></dd>
       </div>
       {% endfor %}
     </dl>
   </section>
 
   <section class="about__block" aria-labelledby="beyond-title">
-    <h2 id="beyond-title">Beyond the code</h2>
-    <div class="beyond">
-      {% if extras.hackathons.size > 0 %}
-      <div class="beyond__group">
-        <h3>Hackathons</h3>
-        <ul>
-          {% for h in extras.hackathons %}
-          <li><strong>{{ h.name }} ({{ h.year }})</strong>: {{ h.result }}. {{ h.summary }}{% if h.link and h.link != "" %} <a href="{{ h.link }}">See the project</a>{% endif %}</li>
-          {% endfor %}
-        </ul>
-      </div>
-      {% endif %}
-      {% if extras.community.size > 0 %}
-      <div class="beyond__group">
-        <h3>Community</h3>
-        <ul>
-          {% for c in extras.community %}<li><strong>{% if c.link %}<a href="{{ c.link }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</strong>: {{ c.summary }}</li>{% endfor %}
-        </ul>
-      </div>
-      {% endif %}
-      {% if extras.interests.size > 0 %}
-      <div class="beyond__group">
-        <h3>Interests</h3>
-        <ul>
-          {% for i in extras.interests %}<li><strong>{{ i.name }}</strong>: {{ i.summary }}</li>{% endfor %}
-        </ul>
-      </div>
-      {% endif %}
-    </div>
+    <h2 id="beyond-title">Beyond class</h2>
+    <ul class="beyond">
+      {% for h in extras.hackathons %}
+      <li><strong>{% if h.link and h.link != "" %}<a href="{{ h.link }}">{{ h.name }}</a>{% else %}{{ h.name }}{% endif %}</strong> <span>{{ h.result }}, {{ h.year }}. {{ h.summary }}</span></li>
+      {% endfor %}
+      {% for c in extras.community %}
+      <li><strong>{% if c.link %}<a href="{{ c.link }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</strong> <span>{{ c.summary }}</span></li>
+      {% endfor %}
+      {% for i in extras.interests %}
+      <li><strong>{{ i.name }}</strong> <span>{{ i.summary }}</span></li>
+      {% endfor %}
+    </ul>
   </section>
 
   <section class="about__block" aria-labelledby="education-title">
     <h2 id="education-title">Education</h2>
-    <div>
-      <p><strong>{{ profile.school }}</strong>, {{ profile.program }}</p>
-      {% if profile.courses.size > 0 %}
-      <h3>Also taking</h3>
-      <ul class="course-list">
-        {% for c in profile.courses %}<li><strong>{{ c.name }}</strong>: {{ c.detail }}</li>{% endfor %}
-      </ul>
-      {% endif %}
-    </div>
+    <ul class="beyond">
+      <li><strong>{{ profile.school }}</strong> <span>{{ profile.program }}</span></li>
+      {% for c in profile.courses %}<li><strong>{{ c.name }}</strong> <span>{{ c.detail }}</span></li>{% endfor %}
+    </ul>
   </section>
 </article>

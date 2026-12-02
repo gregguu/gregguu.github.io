@@ -44,7 +44,7 @@
   /* ---------- On this page ---------- */
   var toc = document.querySelector(".toc");
   var heads = document.querySelectorAll(".project-write-up h2");
-  if (toc && heads.length > 1) {
+  if (toc && heads.length > 2) {
     var list = toc.querySelector("ul");
     var items = [];
     Array.prototype.forEach.call(heads, function (h) {
@@ -81,6 +81,17 @@
     }, { passive: true });
     spy();
   }
+
+  /* ---------- Gameplay clips ---------- */
+  // They loop like GIFs. For people who asked for less motion, stop them and
+  // give them normal video controls instead.
+  Array.prototype.forEach.call(document.querySelectorAll("video.screen__clip"), function (v) {
+    if (calm) {
+      v.removeAttribute("autoplay");
+      v.pause();
+      v.controls = true;
+    }
+  });
 
   /* ---------- Full-size viewer ---------- */
   var zoomable = document.querySelectorAll("img.zoomable");

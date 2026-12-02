@@ -1,34 +1,24 @@
-# "Beyond the code" on the About page.
-# Any list left empty is hidden on the site, so add entries when you have them.
+# "Beyond the code" on the About page. Keep each line short.
+# Any list left empty is hidden on the site.
 
 # Hackathons, competitions and awards.
 # Example (remove the # signs to use it):
 # - name: "Hackathon name"
 #   year: 2026
 #   result: "1st place"
-#   summary: "What your team built, in one sentence."
+#   summary: "What your team built, in a few words."
 #   link: "https://devpost.com/..."
 hackathons: []
 
-# Volunteer work and community involvement.
 community:
-  - name: Minecraft server network
-    summary: >-
-      I run a multi-server Minecraft RPG network and write the plugins
-      that power it, from guilds and guild wars to cross-server queues.
   - name: Spirit Rift
     link: https://moba.club
-    summary: >-
-      I made Spirit Rift, an anime-style arena game you play in the browser
-      (1v1 up to 5v5, three lanes), and I host it on my own server at moba.club.
+    summary: My browser arena game, 1v1 to 5v5, hosted on my own server.
+  - name: Minecraft network
+    summary: A multi-server RPG network running on my own plugins.
 
-# Interests outside of class.
 interests:
   - name: Game development
-    summary: >-
-      Games are what got me into programming, and I still prototype small
-      browser games in my spare time.
+    summary: Small browser games in my spare time.
   - name: Security
-    summary: >-
-      I keep up with offensive and defensive security research, and I'm
-      working through TryHackMe and Google's Cybersecurity Certificate.
+    summary: Offensive and defensive research, TryHackMe, Google's certificate.

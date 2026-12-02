@@ -29,23 +29,15 @@ cover_caption: Players join through the proxy, wait in a priority queue and land
 # video:
 ---
 
-## What it is
+## What I built
 
-My Minecraft RPG network is laid out like floors in a tower: each server is a floor, and players move between floors, minigames and hubs. IntegratedRpgSystem is what makes those separate servers act like one game. The game servers send it requests over a plugin message channel, and the proxy decides where everyone goes.
+- Priority queues for servers and floors
+- Players land back on their last floor
+- Parties, friends and floor unlocks
+- Minigame servers that start and stop with demand
 
-## What the proxy side does
+## Under the hood
 
-- **Priority queues**: regular queues for single servers and cluster queues for floors, each with its own buffer size, send rate and permission. Higher priority gets in first, and if you drop while waiting you keep your spot for 5 minutes.
-- **Back to your floor**: the proxy remembers the last server you were on and sends you back there when you join.
-- **Floor unlocks**: floors can require a permission, so players can't skip ahead.
-- **Parties and friends**: parties warp together, and friends can see who's online and where.
-- **Minigames that scale themselves**: minigame servers get created and deleted through the Pterodactyl panel API based on demand, then added to the proxy on the fly.
-- **Maintenance mode** and commands for staff: status, reload, queues, minigames and broadcasts.
-
-## Moving from Waterfall to Velocity
-
-The network first ran on Waterfall, which isn't maintained anymore. Most classes swapped BungeeCord calls for Velocity ones one for one, and the main class, event listener, command base and config loading were rewritten. The tricky part was matching the old behavior exactly: one BungeeCord connect event is two events on Velocity, and Velocity's scheduler can start a task again while the last run is still going, so the plugin guards against that.
-
-## How I tested it
-
-There was no live Velocity proxy to test on, so the tests run the old plugin on a fake BungeeCord and the new one on a fake Velocity, both against a real Redis. They play the same scenarios to both (joins, queues, maintenance, kicks, 110 commands and a minigame launch against a fake panel) and compare every message, connection and Redis key. The only differences left are three small ones, kept on purpose and written up in the README.
+- Ported from Waterfall to Velocity
+- Tested side by side with the old version against real Redis, 110 commands compared
+- Minigame servers created through the Pterodactyl API

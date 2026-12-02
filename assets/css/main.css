@@ -537,7 +537,8 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   overflow: hidden;
   background: var(--space);
 }
-.rock__cover img { width: 100%; height: 100%; object-fit: cover; }
+.rock__cover img,
+.rock__cover video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rock__title { margin-top: 0.3rem; font-family: var(--font-head); font-weight: 700; font-size: 1.15rem; line-height: 1.15; }
 .rock__tagline { font-size: var(--step--1); line-height: 1.35; color: var(--slate); }
 .rock__open {
@@ -656,19 +657,59 @@ kbd {
   border-top: 1px solid var(--rule);
 }
 .about__block h2 { font-size: var(--step-2); }
+.about__short { margin-bottom: 0.9rem; max-width: 34em; }
+.about__link { margin: 1rem 0 0; font-family: var(--font-head); font-weight: 600; }
+
+/* "How I got here": a real sequence, so it gets numbers */
+.path {
+  list-style: none;
+  counter-reset: step;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+}
+.path li { counter-increment: step; position: relative; padding-top: 3.1rem; }
+.path li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  font-family: var(--font-head);
+  font-weight: 700;
+  color: #fff;
+  background: var(--primary);
+  border-radius: var(--radius-control);
+  box-shadow: 0 3px 0 var(--primary-edge);
+}
+.path li::after {
+  content: "";
+  position: absolute;
+  top: 1.1rem;
+  left: 3rem;
+  right: -1rem;
+  height: 2px;
+  background: var(--rule);
+}
+.path li:last-child::after { display: none; }
+.path__when { margin: 0; font-size: var(--step--1); color: var(--slate); }
+.path h3 { margin: 0.1rem 0 0.25rem; }
+.path p:last-child { margin: 0; color: var(--slate); }
+
 .skills { margin: 0; display: grid; gap: 1rem; }
-.skills div { display: grid; grid-template-columns: 11rem 1fr; gap: 1rem; }
-.skills dt { font-weight: 700; }
-.skills dd { margin: 0; color: var(--slate); }
-.beyond { display: grid; gap: 1.5rem; }
-.course-list { margin: 0; padding-left: 1.2em; }
-.course-list li { margin-bottom: 0.4em; }
-.course-list li::marker { color: var(--signal); }
-.about__block h3 { margin-top: 1.25rem; }
-.beyond__group h3 { margin-bottom: 0.35em; }
-.beyond__group ul { margin: 0; padding-left: 1.2em; max-width: 40rem; }
-.beyond__group li { margin-bottom: 0.5em; }
-.beyond__group li::marker { color: var(--signal); }
+.skills div { display: grid; grid-template-columns: 10rem 1fr; gap: 1rem; align-items: start; }
+.skills dt { font-weight: 700; padding-top: 0.45rem; }
+.skills dd { margin: 0; }
+.skills .keys { margin: 0; }
+
+.beyond { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; }
+.beyond li { display: grid; }
+.beyond span { color: var(--slate); }
 
 /* Project page */
 .project-head { padding-block: clamp(2rem, 5vw, 3.5rem) 2.25rem; }
@@ -721,6 +762,7 @@ kbd {
 [data-theme="dark"] .screen { box-shadow: 0 0 0 1px var(--rule), 0 30px 60px -32px rgba(0, 0, 0, 0.85); }
 .screen.is-tilting { transition: transform 0.08s linear; }
 .screen img { width: 100%; cursor: zoom-in; }
+.screen__clip { display: block; width: 100%; height: auto; }
 /* faint scanlines, plus a glare that follows the pointer while tilting */
 .screen::after {
   content: "";
@@ -917,6 +959,9 @@ kbd {
 
 @media (max-width: 900px) {
   .about__block { grid-template-columns: 1fr; }
+  .path { grid-template-columns: 1fr; gap: 1.25rem; }
+  .path li { padding-top: 0; padding-left: 3.2rem; }
+  .path li::after { display: none; }
   .gallery { grid-template-columns: 1fr; }
   .project-layout { grid-template-columns: 1fr; gap: 0; }
   .project-aside { position: static; order: -1; margin-bottom: 2.5rem; }
@@ -933,7 +978,8 @@ kbd {
   .glance { grid-template-columns: 1fr; }
   .glance div:last-child { border-bottom: 1px solid var(--rule); }
   .next-card { grid-template-columns: 1fr; }
-  .skills div { grid-template-columns: 1fr; gap: 0.15rem; }
+  .skills div { grid-template-columns: 1fr; gap: 0.4rem; }
+  .skills dt { padding-top: 0; }
   .site-header__inner { min-height: 3.5rem; }
   .wordmark { font-size: 1rem; }
   .site-nav ul { gap: 0.9rem; }
@@ -954,3 +1000,14 @@ kbd {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Warp jump between pages (warp.js) */
+.warp {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1000;
+  pointer-events: none;
+}
+html.warp-arriving body { visibility: hidden; }

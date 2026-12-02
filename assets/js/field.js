@@ -31,6 +31,8 @@
   var C = {};
   var ship, bullets = [], rocks = [], drops = [], sparks = [], chunks = [], projects = [];
   var control = "auto", lastInput = 0, keys = {};
+  // A click on an asteroid: the ship flies under it and shoots until it cracks
+  var attack = null; // { p, fx, fy, tx, ty, t, dur, after }
   var pointer = { inside: false, x: 0, y: 0 };
   var score = 0, best = 0, t = 0;
   var fireTimer = 0, spawnTimer = 1, shakeTime = 0, shakeMag = 0, muzzle = 0;
@@ -185,6 +187,11 @@
         rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 6, life: 0.9, points: outline(7, Math.random)
       });
     }
+    var clip = p.el.querySelector("video[data-clip]");
+    if (clip) {
+      if (!clip.src) clip.src = clip.getAttribute("data-clip");
+      if (!calm) { var pr = clip.play(); if (pr && pr.catch) pr.catch(function () {}); }
+    }
     var list = openedList();
     if (list.indexOf(p.key) === -1) list.push(p.key);
     try { sessionStorage.setItem(OPEN_KEY, JSON.stringify(list)); } catch (e) { /* storage unavailable */ }
@@ -213,7 +220,20 @@
 
     if (control === "player" && performance.now() - lastInput > 3500) control = "auto";
 
+    if (attack) {
+      attack.t += dt;
+      var k = Math.min(1, attack.t / attack.dur);
+      var e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; // ease in and out
+      ship.x = attack.fx + (attack.tx - attack.fx) * e;
+      ship.y = attack.fy + (attack.ty - attack.fy) * e;
+      if (attack.p.open) {
+        attack.after -= dt;
+        if (attack.after <= 0) { attack = null; control = "auto"; }
+      }
+    }
+
     var dx = 0, dy = 0, speed = 320;
+    if (attack) { dx = 0; } else {
     if (keys.left) dx -= 1;
     if (keys.right) dx += 1;
     if (keys.up) dy -= 1;
@@ -237,6 +257,7 @@
       var home = H - 80 + Math.sin(t * 1.4) * 6;
       ship.y += (home - ship.y) * Math.min(1, dt * 2);
     }
+    }
     ship.x = Math.min(Math.max(ship.x, 20), W - 20);
     ship.y = Math.min(Math.max(ship.y, H * 0.12), H - 30);
     ship.shield = Math.max(0, ship.shield - dt);
@@ -245,10 +266,11 @@
 
     // Fires on its own, always
     fireTimer -= dt;
-    if (fireTimer <= 0) {
-      fireTimer = 0.22;
+    var inPosition = attack && attack.t >= attack.dur && !attack.p.open;
+    if (fireTimer <= 0 && (!attack || inPosition)) {
+      fireTimer = inPosition ? 0.08 : 0.22;
       muzzle = 0.05;
-      var mine = control === "player";
+      var mine = control === "player" || !!inPosition;
       bullets.push({ x: ship.x, y: ship.y - 16, vx: 0, vy: -560, mine: mine });
       if (ship.triple > 0) {
         bullets.push({ x: ship.x - 6, y: ship.y - 12, vx: -120, vy: -540, mine: mine });
@@ -490,7 +512,7 @@
       ctx.fillRect(s.x - 1.5, s.y - 1.5, 3, 3);
     });
     ctx.globalAlpha = 1;
-    drawShip();
+    if (!window.ggWarping) drawShip();
   }
 
   // ---------- Loop ----------
@@ -509,6 +531,7 @@
 
   // ---------- Input ----------
   function takeOver() {
+    if (attack) return;
     control = "player";
     lastInput = performance.now();
     if (!hintFaded && hint) {
@@ -544,6 +567,33 @@
   });
   window.addEventListener("blur", function () { keys = {}; });
 
+  function startAttack(p) {
+    if (calm) { crack(p); draw(); return; }
+    var tx = p.x, ty = Math.min(H - 40, p.y + p.r + 110);
+    var dist = Math.hypot(tx - ship.x, ty - ship.y);
+    attack = { p: p, fx: ship.x, fy: ship.y, tx: tx, ty: ty, t: 0, dur: Math.min(0.75, 0.3 + dist / 1400), after: 1.4 };
+    control = "auto";
+    kick();
+  }
+
+  function bindRocks() {
+    projects.forEach(function (p) {
+      p.el.querySelector(".rock__link").addEventListener("click", function (e) {
+        if (p.open) return; // open rocks go to the project
+        e.preventDefault();
+        if (attack && attack.p === p) return;
+        startAttack(p);
+      });
+    });
+  }
+
+  // where the ship is on screen, so the warp jump can start from it
+  window.ggShipPosition = function () {
+    var rect = field.getBoundingClientRect();
+    if (!ship || rect.bottom < 0 || rect.top > innerHeight) return null;
+    return { x: rect.left + ship.x, y: rect.top + ship.y };
+  };
+
   document.addEventListener("themechange", function () { readColours(); draw(); });
   document.addEventListener("visibilitychange", kick);
   if ("IntersectionObserver" in window) {
@@ -563,6 +613,7 @@
   // ---------- Start ----------
   readColours();
   setupProjects();
+  bindRocks();
   layout();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
   kick();

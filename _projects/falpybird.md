@@ -40,28 +40,13 @@ gallery:
 # video:
 ---
 
-## What it is
-
-FalpyBird is a quick, replayable tap-to-fly game for Android. The game itself is the familiar one: tap to flap and get through the gaps in the pipes. The assignment was really about everything around it, so we built a full app: accounts, saved coins, a leaderboard and a shop for new bird colors.
-
-## Features
-
-- **Accounts**: register and log in with Firebase Authentication.
-- **The game**: tap to flap, scrolling pipes, hitboxes, a score counter and a game over screen.
-- **Leaderboard**: the top 10 scores, stored in the Firebase Realtime Database.
-- **Coins and unlocks**: earn coins while playing, spend them on rolls for new bird colors, then pick your bird in the library.
-- **Settings**: music and sound effects on or off.
-
-## How it's built
-
-The app is written in Kotlin with Jetpack Compose and Material 3. Navigation Compose moves between the eleven screens, and view models (with factories) hold the game state, coins, sound settings and login state, so screens stay simple and survive rotation.
-
 ## What I built
 
-- **The game itself**: the game screen, the bird and pipes, flapping, collisions and scoring.
-- **The shop, coins and library**: earning coins, rolling for new bird colors and choosing your bird.
-- **Part of the leaderboard.**
+- The game: flapping, pipes, collisions and score
+- Coins, the shop and the bird library
+- Part of the leaderboard
 
-## Team
+## Under the hood
 
-Built with Vladyslav Ponomarchuk and Tristan Raymond. We planned the work with GitHub issues and merged it through pull requests. My repo is a copy of our team repo, shared with the team's OK.
+- Kotlin and Jetpack Compose, eleven screens
+- Firebase login and a top-10 leaderboard

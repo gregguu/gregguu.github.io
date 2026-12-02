@@ -25,7 +25,7 @@ scripts:
       <a class="rock__link" href="{{ p.url | relative_url }}">
         <span class="rock__name">{{ p.title }}<span class="rock__sub">{{ p.tagline }}</span></span>
         <span class="rock__card">
-          <span class="rock__cover"><img src="{{ p.cover | relative_url }}" alt="" width="960" height="600" loading="lazy"></span>
+          <span class="rock__cover">{% if p.clip %}<video data-clip="{{ p.clip | relative_url }}" poster="{{ p.clip_poster | relative_url }}" muted loop playsinline preload="none" aria-hidden="true"></video>{% else %}<img src="{{ p.cover | relative_url }}" alt="" width="960" height="600" loading="lazy">{% endif %}</span>
           <span class="rock__title">{{ p.title }}</span>
           <span class="rock__tagline">{{ p.tagline }}</span>
           <span class="rock__open">Open</span>
@@ -40,8 +40,8 @@ scripts:
     <span>Best <b data-best>0</b></span>
   </div>
   <p class="field__hint" data-hint>
-    <span class="field__hint-mouse">Move the mouse or press <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to fly.</span>
-    <span class="field__hint-touch">Tap a project to open it.</span>
+    <span class="field__hint-mouse">Click an asteroid to blast it open. Move the mouse or press <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to fly.</span>
+    <span class="field__hint-touch">Tap an asteroid to blast it open.</span>
   </p>
 </section>
 

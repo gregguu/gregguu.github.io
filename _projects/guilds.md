@@ -28,34 +28,15 @@ cover_caption: Arena battles are fought over copies of each guild's hall, so nob
 # video:
 ---
 
-## What it is
+## What I built
 
-Guilds lets players form a guild, pool money in a shared bank, level up, build a base together and go to war with other guilds. It's a rewrite of the guild plugin my network ran before, which depended on private plugins and MongoDB. The new version needs neither and moves existing guilds over with one import command.
+- Ranks, a shared bank, levels and upgrades
+- Guild bases that grow from 31×31 to 101×101
+- Guild wars, fought on copies of each base
+- One command to import old guilds
 
-## Who it's for
+## Under the hood
 
-Server owners who want guild gameplay without stitching several plugins together, especially on networks where players move between servers. Players get the same guild, rank, bank and chat on every server.
-
-## Features
-
-- **Ranks and roles**: from recruit to commander, with every permission configurable per rank.
-- **Bank, levels and upgrades**: deposits and withdrawals, guild XP from play, and a shop of upgrades and perks.
-- **Bases that grow**: a server can offer private plots in a guild-hall world or let guilds claim land. Bases start at 31×31 and expand to 101×101, with protection against outsiders, explosions and fire.
-- **Guild wars**, with a wager from each guild's bank:
-  - **Score**: kills against the other guild count on any server.
-  - **Battle**: both guild halls are copied into an arena. Break into the enemy hall and destroy their Guild Core.
-- **A fair-core check**: before a battle, the plugin works out whether attackers can actually reach each core. A core that's sealed in is fine; one floating out of reach is moved, in the arena copy only.
-- **An API for other plugins**: events, plus a "residents" system so a trader NPC plugin can move NPCs into guild bases once players meet the requirements.
-
-## How it stays consistent across servers
-
-- **MySQL is the single source of truth.** Every change is a database transaction with a version check. If two servers change the same guild at once, one goes first and the other re-checks its rules against the new state.
-- **Redis carries live traffic only**: guild chat, invitations, who's online where, cache updates, and a lock so only one server can open a guild's vault at a time.
-- **If Redis goes down, nothing is lost.** Nothing is stored there, so chat and notifications pause and servers catch up when the link returns.
-- **Progress adds up instead of overwriting.** Guild XP, kills and deaths are added in the database, so play on two servers at once never erases either, and each level-up is rewarded exactly once.
-
-A single server needs none of this: it stores everything in a local SQLite file. The Redis link is a small client written for the plugin, so nothing extra is bundled in the jar.
-
-## Design decision: battles on copies
-
-An older version let attackers raid a guild's real base. I replaced it with arena battles fought on copies of the halls. Wars keep their stakes (the wager), but no base can be destroyed through one. The copies contain blocks only, so nothing can be looted, and the arena is restored after each battle.
+- MySQL is the source of truth. Every change is a versioned transaction
+- Redis carries chat, invites and vault locks between servers
+- SQLite when it runs on a single server

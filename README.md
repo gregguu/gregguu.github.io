@@ -12,7 +12,7 @@ I'm Gregory Guzman, a Computer Science student at John Abbott College. The site 
 - **Project pages**: a case study for each project, with my role, the tech used, screenshots and a link to the code.
 - **About**: background, skills, community work and interests.
 
-The hero game, *Asteroid run*, is a small tribute to [Space Raider XD](https://github.com/gregguu/space-raider-xd). It's written from scratch in plain JavaScript on an HTML5 canvas (`assets/js/arcade.js`): auto-fire, splitting asteroids, triple-shot and shield power-ups, keyboard and touch controls, screen shake and phone vibration on hits, and optional synthesized sound effects (off by default). It pauses when you scroll away or switch tabs and respects the reduced-motion setting.
+The home page is a playfield. A ship flies over the page and fires on its own, and your projects are the big asteroids (`assets/js/field.js`). Move the mouse or press WASD to take over, or click an asteroid and the ship flies over, shoots it open and shows the project. Clicking through to another page plays a warp jump through a blue portal (`assets/js/warp.js`). Both respect the reduced-motion setting.
 
 ## How it's built
 

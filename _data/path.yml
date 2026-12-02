@@ -1,16 +1,13 @@
-# The "How I got here" sequence on the home page, in order.
+# "How I got here" on the About page, in order. Keep each line short.
 
 - title: Minecraft
-  text: >-
-    I started coding more than ten years ago because of Minecraft. I still
-    build for it: today I run a multi-server network on my own Java plugins.
+  when: 10+ years ago
+  text: Started coding plugins for my own servers. Still do.
 
 - title: John Abbott College
-  text: >-
-    I'm studying Computer Science, with coursework in game programming,
-    web and mobile development, databases, and ASP.NET Core.
+  when: Now
+  text: Computer Science. Games, web, mobile, databases, teamwork.
 
 - title: SystemBuddy
-  text: >-
-    I run my own business, SystemBuddy: an IT service and operations
-    platform for help desks, IT teams and HR.
+  when: Now
+  text: My own business, an IT service and operations platform.
