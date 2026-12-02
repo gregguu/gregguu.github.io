@@ -104,6 +104,9 @@
 
   // Scatter the project rocks: away from the name, the score, the hint and the
   // ship's lane, and not on top of each other. Falls back to the CSS spots.
+  // Where the ship rests: low on the field, and on phones just above the hint
+  function shipHome() { return W < 760 ? H - 68 : H - 80; }
+
   function placeRocks(rect) {
     var w = rect.width, h = rect.height;
     var keepOut = [];
@@ -114,8 +117,9 @@
       if (!r.width) return;
       keepOut.push({ l: r.left - rect.left - pad, t: r.top - rect.top - pad, r: r.right - rect.left + pad, b: r.bottom - rect.top + pad });
     }
-    avoid(".field__name", 28);
-    avoid(".field__line", 28);
+    var introPad = rect.width < 760 ? 14 : 28;
+    avoid(".field__name", introPad);
+    avoid(".field__line", introPad);
     avoid(".field__hud", 16);
     avoid(".field__hint", 12);
 
@@ -128,20 +132,49 @@
     function boxAt(x, y) { return { l: x - halfW, t: y - size / 2, r: x + halfW, b: y + size / 2 + label }; }
     function hits(a, b, pad) { return a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad; }
 
-    // Phones are too narrow for free scattering: zigzag down the field in a
-    // random order, nudged a little so it never looks the same twice
+    // Phones: the whole game has to fit on one screen, so rocks zigzag down
+    // the space between the intro and the score, sized to whatever room there is.
+    // Rows alternate sides, so a rock only has to clear the one two rows up.
     if (narrow) {
-      var top = 0;
-      keepOut.forEach(function (k) { if (k.t < h * 0.5) top = Math.max(top, k.b); });
-      var y0 = top + size / 2 + 30;
-      var y1 = h - 150 - size / 2 - label;
-      var step = (y1 - y0) / Math.max(1, projects.length - 1);
+      var top = 0, bottom = h;
+      keepOut.forEach(function (k) { if (k.t < h * 0.5) top = Math.max(top, k.b); else bottom = Math.min(bottom, k.t); });
+      top += 4;
+      // give the ship its own lane above the hint when the screen is tall enough
+      var lane = Math.min(bottom, h - 68 - 13 - 12);
+      var avail = lane - top;
+      var steps = Math.max(1, projects.length - 1);
+      var gap = 14; // room for the gentle drift
+      function tagHeight() {
+        var most = 0;
+        projects.forEach(function (p) { most = Math.max(most, p.el.querySelector(".rock__name").offsetHeight); });
+        return most + 6;
+      }
+      function fitSize(tag) {
+        var room = steps >= 2 ? (2 * avail - gap * steps) / (steps + 2) : avail;
+        return Math.min(82, Math.floor(room - tag));
+      }
+      field.classList.remove("field--tight");
+      var tag = tagHeight();
+      var rs = fitSize(tag);
+      if (rs < 58) { // short screen: drop the taglines under the names (the card still shows them)
+        field.classList.add("field--tight");
+        tag = tagHeight();
+        rs = fitSize(tag);
+      }
+      if (rs < 56 && lane < bottom) { // very short screen: let the bottom row share the ship's lane
+        avail = bottom - top;
+        rs = fitSize(tag);
+      }
+      rs = Math.max(48, rs);
+      field.style.setProperty("--rock-size", rs + "px");
+      var step = Math.max(0, (avail - rs - tag) / steps);
+      var slack = Math.max(0, Math.min(10, (2 * step - rs - tag - gap) / 2));
       var order = projects.slice().sort(function () { return Math.random() - 0.5; });
       var leftFirst = Math.random() < 0.5;
       order.forEach(function (p, i) {
         var left = (i % 2 === 0) === leftFirst;
-        var x = (left ? 0.29 : 0.71) * w + (Math.random() - 0.5) * 24;
-        var y = y0 + i * step + (Math.random() - 0.5) * Math.min(24, step * 0.15);
+        var x = (left ? 0.28 : 0.72) * w + (Math.random() - 0.5) * 20;
+        var y = top + rs / 2 + i * step + (Math.random() - 0.5) * slack;
         p.fx = x / w;
         p.fy = y / h;
       });
@@ -193,7 +226,7 @@
       p.y = p.by + p.oy;
     });
     if (!ship) {
-      ship = { x: W * 0.5, y: H - 80, r: 13, shield: 0, triple: 0, hurt: 0,
+      ship = { x: W * 0.5, y: shipHome(), r: 13, shield: 0, triple: 0, hurt: 0,
         hp: HULL, state: "alive", timer: 0, angle: 0, vx: 0, vy: 0, spin: 0, fromY: 0 };
     }
     ship.x = Math.min(Math.max(ship.x, 20), W - 20);
@@ -292,6 +325,11 @@
     if (p.x - half < 12) shift = 12 + half - p.x;
     else if (p.x + half > W - 12) shift = W - 12 - half - p.x;
     p.el.style.setProperty("--shift", Math.round(shift) + "px");
+    var halfH = p.el.querySelector(".rock__card").offsetHeight / 2;
+    var shiftY = 0;
+    if (p.y - halfH < 10) shiftY = 10 + halfH - p.y;
+    else if (p.y + halfH > H - 10) shiftY = H - 10 - halfH - p.y;
+    p.el.style.setProperty("--shift-y", Math.round(shiftY) + "px");
   }
 
   // ---------- Autopilot ----------
@@ -385,7 +423,7 @@
       ship.timer += dt;
       var k = Math.min(1, ship.timer / 0.8);
       var c = 1.7, e = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); // ease out with a small overshoot
-      ship.y = ship.fromY + (H - 80 - ship.fromY) * e;
+      ship.y = ship.fromY + (shipHome() - ship.fromY) * e;
       if (k >= 1) {
         ship.state = "alive";
         if (pending) { var p = pending; pending = null; if (!p.open) startAttack(p); }
@@ -458,7 +496,7 @@
       var goal = autopilotTarget();
       var mx = goal - ship.x;
       ship.x += Math.max(-220 * dt, Math.min(220 * dt, mx));
-      var home = H - 80 + Math.sin(t * 1.4) * 6;
+      var home = shipHome() + Math.sin(t * 1.4) * 6;
       ship.y += (home - ship.y) * Math.min(1, dt * 2);
     }
     }
@@ -561,8 +599,9 @@
       p.jitter = Math.max(0, p.jitter - dt);
       // drift around its spot; an open card holds still so it's easy to click
       if (!p.open) {
-        p.ox = Math.sin(t * p.wx + p.px) * p.ax;
-        p.oy = Math.cos(t * p.wy + p.py) * p.ay;
+        var sway = W < 760 ? 0.4 : 1;
+        p.ox = Math.sin(t * p.wx + p.px) * p.ax * sway;
+        p.oy = Math.cos(t * p.wy + p.py) * p.ay * sway;
         p.el.style.setProperty("--fx", p.ox.toFixed(1) + "px");
         p.el.style.setProperty("--fy", p.oy.toFixed(1) + "px");
       }
@@ -864,7 +903,11 @@
     resizeTimer = setTimeout(function () {
       var wasNarrow = W < 760;
       var nowNarrow = field.getBoundingClientRect().width < 760;
-      if (wasNarrow !== nowNarrow) projects.forEach(function (p) { p.fx = null; p.fy = null; });
+      if (wasNarrow !== nowNarrow) {
+        projects.forEach(function (p) { p.fx = null; p.fy = null; });
+        field.style.removeProperty("--rock-size");
+        field.classList.remove("field--tight");
+      }
       layout();
     }, 100);
   });
@@ -876,6 +919,10 @@
   setupProjects();
   bindRocks();
   layout();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
+    var anyOpen = projects.some(function (p) { return p.open; });
+    if (W < 760 && !anyOpen) projects.forEach(function (p) { p.fx = null; p.fy = null; });
+    layout();
+  });
   kick();
 })();

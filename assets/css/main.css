@@ -534,13 +534,13 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   box-shadow: 0 4px 0 var(--rule), 0 28px 50px -26px rgba(19, 27, 51, 0.55);
   opacity: 0;
   visibility: hidden;
-  transform: translate(calc(-50% + var(--shift, 0px)), -50%) scale(0.55);
+  transform: translate(calc(-50% + var(--shift, 0px)), calc(-50% + var(--shift-y, 0px))) scale(0.55);
   transition: transform 0.4s cubic-bezier(0.2, 1.5, 0.4, 1), opacity 0.18s ease, visibility 0s linear 0.4s;
 }
 .rock.is-open .rock__card {
   opacity: 1;
   visibility: visible;
-  transform: translate(calc(-50% + var(--shift, 0px)), -50%) scale(1);
+  transform: translate(calc(-50% + var(--shift, 0px)), calc(-50% + var(--shift-y, 0px))) scale(1);
   transition-delay: 0s;
 }
 /* Only the newest card stays big; older ones shrink to a small tag */
@@ -634,17 +634,34 @@ kbd {
   background: var(--paper);
 }
 
+/* Phones: the game fits on one screen (field.js sizes the rocks to the room left);
+   only the footer sits below it */
 @media (max-width: 760px) {
-  .field { min-height: 1000px; }
-  .rock { --size: 82px; left: var(--mx); top: var(--my); }
+  .field {
+    min-height: 26rem;
+    height: calc(100vh - 4.25rem - 1px);
+    height: calc(100svh - 4.25rem - 1px);
+  }
+  .field__intro { padding-top: 1.25rem; }
+  .field__name { font-size: clamp(2rem, 9vw, 2.75rem); line-height: 1; margin-bottom: 0.3em; }
+  .field__name span { display: inline; }
+  .field__line { font-size: 1rem; line-height: 1.4; }
+  .rock { --size: var(--rock-size, 82px); left: var(--mx); top: var(--my); }
+  .field--tight .rock__sub { display: none; }
   .rock__card { width: 10.5rem; padding: 0.45rem 0.45rem 0.6rem; }
   .rock__title { font-size: 0.95rem; }
   .rock__tagline { font-size: 0.75rem; }
   .rock__open { padding: 0.2rem 0.65rem; font-size: 0.8rem; }
   .rock__name { white-space: normal; width: max-content; max-width: 8rem; font-size: 0.85rem; padding: 0.2rem 0.5rem; }
   .rock__sub { font-size: 0.72rem; }
-  .field__hud { top: auto; bottom: 1.25rem; right: var(--gutter); }
-  .field__hint { bottom: 3rem; }
+  .field__hud { top: auto; bottom: 0.9rem; right: var(--gutter); gap: 0.9rem; }
+  .field__hint { bottom: 0.9rem; max-width: calc(100% - 2 * var(--gutter) - 10.5rem); font-size: 0.8rem; line-height: 1.35; }
+}
+@media (max-width: 560px) {
+  .field {
+    height: calc(100vh - 3.5rem - 1px);
+    height: calc(100svh - 3.5rem - 1px);
+  }
 }
 
 /* ---------- Pages (about, project) ---------- */
