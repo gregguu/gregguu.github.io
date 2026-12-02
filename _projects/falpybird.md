@@ -10,6 +10,13 @@ role: >-
   gameplay and game screen, the shop, coins and library, and part of the leaderboard.
 stack: [Kotlin, Jetpack Compose, Firebase Authentication, Firebase Realtime Database]
 when: Fall 2025
+highlights:
+  - value: "11"
+    label: "screens in the app"
+  - value: "44"
+    label: "Kotlin files"
+  - value: "3"
+    label: "people on the team"
 repo: https://github.com/gregguu/FalpyBird
 cover: /assets/img/projects/falpybird/cover.png
 cover_alt: >-

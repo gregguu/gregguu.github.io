@@ -25,6 +25,8 @@ defaults:
       type: projects
     values:
       layout: project
+      scripts:
+        - /assets/js/project.js
   - scope:
       path: ""
     values:

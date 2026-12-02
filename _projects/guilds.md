@@ -8,9 +8,16 @@ summary: >-
   whole network.
 role: >-
   My own project, a from-scratch rewrite of the guild plugin my network
-  used before. About 80 Java classes and 15,000 lines.
+  used before.
 stack: [Java 25, Paper API, MySQL, SQLite, Redis, Maven]
 when: 2026
+highlights:
+  - value: "15,000"
+    label: "lines of Java"
+  - value: "83"
+    label: "Java classes"
+  - value: "1"
+    label: "command to move old guilds over"
 repo: https://github.com/gregguu/Guilds
 cover: /assets/img/projects/guilds/cover.svg
 cover_alt: >-

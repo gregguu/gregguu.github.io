@@ -11,6 +11,13 @@ role: >-
   it side by side against the old version.
 stack: [Java, Velocity API, Redis, Pterodactyl API]
 when: 2025 to 2026
+highlights:
+  - value: "5,600+"
+    label: "lines of Java on the proxy side"
+  - value: "55"
+    label: "Java classes"
+  - value: "Redis"
+    label: "keeps the proxy and every server in sync"
 repo: https://github.com/gregguu/IntegratedRpgSystem
 cover: /assets/img/projects/integrated-rpg-system/cover.svg
 cover_alt: >-

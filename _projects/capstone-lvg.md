@@ -11,6 +11,13 @@ role: >-
   motor lock.
 stack: [Python, FastAPI, Raspberry Pi reTerminal, Azure IoT Hub, Azure Functions, Azure Web PubSub, React Native and Expo, TypeScript]
 when: Winter 2026
+highlights:
+  - value: "3"
+    label: "subsystems in one box"
+  - value: "3"
+    label: "devices I wired: fingerprint, motion sensor, servo lock"
+  - value: "8"
+    label: "remote commands the lock answers to"
 repo: https://github.com/gregguu/capstone-lvg
 cover: /assets/img/projects/capstone-lvg/cover.svg
 cover_alt: >-

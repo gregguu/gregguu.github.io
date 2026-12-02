@@ -2,6 +2,9 @@
 layout: default
 ---
 {% assign projects = site.projects | sort: 'order' %}
+{% for p in projects %}{% if p.url == page.url %}
+  {% if forloop.last %}{% assign next = projects.first %}{% else %}{% assign next_index = forloop.index %}{% assign next = projects[next_index] %}{% endif %}
+{% endif %}{% endfor %}
 <article class="project">
   <header class="wrap project-head">
     <p class="crumbs"><a href="{{ '/#projects' | relative_url }}">Projects</a> <span aria-hidden="true">/</span> <span>{{ page.title }}</span></p>
@@ -10,8 +13,11 @@ layout: default
     <dl class="facts">
       <div><dt>Context</dt><dd>{{ page.context }}</dd></div>
       <div><dt>My role</dt><dd>{{ page.role }}</dd></div>
-      <div><dt>Built with</dt><dd>{{ page.stack | array_to_sentence_string }}</dd></div>
       {% if page.when %}<div><dt>When</dt><dd>{{ page.when }}</dd></div>{% endif %}
+      <div class="facts__stack">
+        <dt>Built with</dt>
+        <dd><ul class="keys">{% for item in page.stack %}<li>{{ item }}</li>{% endfor %}</ul></dd>
+      </div>
     </dl>
     <ul class="link-row link-row--buttons">
       <li><a class="btn btn--primary" href="{{ page.repo }}">Code on GitHub</a></li>
@@ -20,7 +26,9 @@ layout: default
   </header>
 
   <figure class="wrap project-cover">
-    <img src="{{ page.cover | relative_url }}" alt="{{ page.cover_alt | escape }}" width="960" height="600">
+    <div class="screen" data-tilt>
+      <img class="zoomable" src="{{ page.cover | relative_url }}" alt="{{ page.cover_alt | escape }}" width="960" height="600">
+    </div>
     {% if page.cover_caption %}<figcaption>{{ page.cover_caption }}</figcaption>{% endif %}
   </figure>
 
@@ -33,17 +41,31 @@ layout: default
   </section>
   {% endif %}
 
-  <div class="wrap project-body">
-    <div class="prose">
+  <div class="wrap project-layout">
+    <div class="prose project-write-up">
       {{ content }}
     </div>
+
+    <aside class="project-aside" aria-label="About this project">
+      {% if page.highlights %}
+      <dl class="glance">
+        {% for h in page.highlights %}<div><dt>{{ h.label }}</dt><dd>{{ h.value }}</dd></div>{% endfor %}
+      </dl>
+      {% endif %}
+      <nav class="toc" aria-label="On this page" hidden>
+        <p class="toc__title">On this page</p>
+        <ul></ul>
+      </nav>
+    </aside>
   </div>
 
   {% if page.gallery %}
   <section class="wrap gallery" aria-label="More screenshots">
     {% for shot in page.gallery %}
     <figure>
-      <img src="{{ shot.src | relative_url }}" alt="{{ shot.alt | escape }}" width="960" height="600" loading="lazy">
+      <div class="screen screen--small">
+        <img class="zoomable" src="{{ shot.src | relative_url }}" alt="{{ shot.alt | escape }}" width="960" height="600" loading="lazy">
+      </div>
       <figcaption>{{ shot.caption }}</figcaption>
     </figure>
     {% endfor %}
@@ -51,12 +73,13 @@ layout: default
   {% endif %}
 
   <nav class="wrap" aria-label="More projects">
-    <div class="project-next">
-    {% for p in projects %}{% if p.url == page.url %}
-      {% if forloop.last %}{% assign next = projects.first %}{% else %}{% assign next_index = forloop.index %}{% assign next = projects[next_index] %}{% endif %}
-    {% endif %}{% endfor %}
-    <p>Next project</p>
-    <a href="{{ next.url | relative_url }}">{{ next.title }}</a>
-    </div>
+    <a class="next-card" href="{{ next.url | relative_url }}">
+      <span class="next-card__cover"><img src="{{ next.cover | relative_url }}" alt="" width="960" height="600" loading="lazy"></span>
+      <span class="next-card__text">
+        <span class="next-card__label">Next project</span>
+        <span class="next-card__title">{{ next.title }}</span>
+        <span class="next-card__summary">{{ next.summary }}</span>
+      </span>
+    </a>
   </nav>
 </article>

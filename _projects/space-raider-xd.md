@@ -10,6 +10,13 @@ role: >-
   asteroids, the save and load system, and the victory and game over screens.
 stack: [JavaScript, HTML5 Canvas, ES modules, state machines]
 when: Fall 2025
+highlights:
+  - value: "3,200+"
+    label: "lines of JavaScript"
+  - value: "3"
+    label: "boss attacks: laser barrage, missile swarm and shield bash"
+  - value: "5"
+    label: "power-ups hidden in the asteroids"
 repo: https://github.com/gregguu/space-raider-xd
 demo: https://gregguu.github.io/space-raider-xd/
 cover: /assets/img/projects/space-raider/boss-laser-barrage.png
