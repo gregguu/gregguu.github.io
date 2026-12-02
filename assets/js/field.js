@@ -121,8 +121,8 @@
 
     var size = projects[0].el.offsetWidth;
     var narrow = w < 760;
-    var halfW = Math.max(size / 2, narrow ? 78 : 108);
-    var label = narrow ? 78 : 58; // the name tag under the rock wraps to more lines on phones
+    var halfW = Math.max(size / 2, narrow ? 68 : 108);
+    var label = narrow ? 64 : 58; // the name tag under the rock wraps to more lines on phones
     var minX = narrow ? 80 : 130, maxX = w - minX;
     var minY = size / 2 + 20, maxY = h - (narrow ? 150 : 120) - size / 2 - label;
     function boxAt(x, y) { return { l: x - halfW, t: y - size / 2, r: x + halfW, b: y + size / 2 + label }; }
@@ -255,9 +255,20 @@
   }
 
   // ---------- Project rocks ----------
+  // the newest open card is big and on top; the others shrink to tags
+  var zTop = 10;
+  function focusCard(p) {
+    projects.forEach(function (q) {
+      if (q !== p && q.open) q.el.classList.add("is-compact");
+    });
+    p.el.classList.remove("is-compact");
+    p.el.style.zIndex = ++zTop;
+  }
+
   function crack(p) {
     p.open = true;
     p.el.classList.add("is-open");
+    focusCard(p);
     shake(7, 0.25);
     addScore(10);
     burst(p.x, p.y, C.shot, 26);
@@ -822,7 +833,9 @@
   function bindRocks() {
     projects.forEach(function (p) {
       p.el.querySelector(".rock__link").addEventListener("click", function (e) {
-        if (p.open) return; // open rocks go to the project
+        // a shrunk tag grows back first; a big card goes to the project
+        if (p.open && p.el.classList.contains("is-compact")) { e.preventDefault(); focusCard(p); return; }
+        if (p.open) return;
         e.preventDefault();
         if (attack && attack.p === p) return;
         startAttack(p);

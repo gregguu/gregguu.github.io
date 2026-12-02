@@ -118,6 +118,7 @@ html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
   .tt__stars i { animation: none !important; }
   .menu.is-shown .stagger { transition-delay: 0s !important; }
+  .ws__streaks i, .ws__portal, .ws__flame { animation: none !important; }
 }
 
 /* Footer sits at the very bottom, even on short pages */
@@ -500,6 +501,8 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   border: 1px solid var(--rule);
   border-radius: var(--radius-control);
   background: var(--header-bg);
+  -webkit-backdrop-filter: blur(8px) saturate(1.4);
+  backdrop-filter: blur(8px) saturate(1.4);
   transition: opacity 0.2s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .rock__sub {
@@ -523,7 +526,11 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   padding: 0.6rem 0.6rem 0.85rem;
   border: 1.5px solid var(--rule);
   border-radius: var(--radius-screen);
+  /* frosted glass: you can see the game moving behind it, but the text stays readable */
   background: var(--paper);
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  backdrop-filter: blur(12px) saturate(1.5);
   box-shadow: 0 4px 0 var(--rule), 0 28px 50px -26px rgba(19, 27, 51, 0.55);
   opacity: 0;
   visibility: hidden;
@@ -536,6 +543,20 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   transform: translate(calc(-50% + var(--shift, 0px)), -50%) scale(1);
   transition-delay: 0s;
 }
+/* Only the newest card stays big; older ones shrink to a small tag */
+.rock.is-open.is-compact .rock__card {
+  width: max-content;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.45rem 0.35rem 0.75rem;
+}
+.rock.is-compact .rock__cover,
+.rock.is-compact .rock__tagline { display: none; }
+.rock.is-compact .rock__title { margin: 0; font-size: 1rem; white-space: nowrap; }
+.rock.is-compact .rock__open { margin: 0; padding: 0.2rem 0.65rem; font-size: 0.8rem; }
+.rock.is-open:hover { z-index: 50 !important; }
+
 .rock__cover {
   display: block;
   aspect-ratio: 16 / 10;
@@ -614,10 +635,14 @@ kbd {
 }
 
 @media (max-width: 760px) {
-  .field { min-height: 1150px; }
-  .rock { --size: 104px; left: var(--mx); top: var(--my); }
-  .rock__card { width: 12.5rem; }
-  .rock__name { white-space: normal; width: max-content; max-width: 9.5rem; font-size: 0.95rem; }
+  .field { min-height: 1000px; }
+  .rock { --size: 82px; left: var(--mx); top: var(--my); }
+  .rock__card { width: 10.5rem; padding: 0.45rem 0.45rem 0.6rem; }
+  .rock__title { font-size: 0.95rem; }
+  .rock__tagline { font-size: 0.75rem; }
+  .rock__open { padding: 0.2rem 0.65rem; font-size: 0.8rem; }
+  .rock__name { white-space: normal; width: max-content; max-width: 8rem; font-size: 0.85rem; padding: 0.2rem 0.5rem; }
+  .rock__sub { font-size: 0.72rem; }
   .field__hud { top: auto; bottom: 1.25rem; right: var(--gutter); }
   .field__hint { bottom: 3rem; }
 }
@@ -1076,6 +1101,89 @@ html.menu-open { overflow: hidden; }
 }
 .setting[aria-checked="true"] .setting__switch { background: var(--primary); }
 .setting[aria-checked="true"] .setting__switch::after { transform: translateX(1.1rem); }
+/* Warp switch: a tiny ship parked in space. Turn it on and it fires its
+   engine and flies into a portal while stars streak past. */
+.warp-switch {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 999px;
+  --ws-streak: rgba(39, 71, 201, 0.7);
+  background: linear-gradient(to bottom, #E4EDFC, #B9CDF2);
+  box-shadow: inset 0 2px 4px rgba(26, 34, 53, 0.25), 0 2px 0 var(--rule);
+}
+[data-theme="dark"] .warp-switch {
+  --ws-streak: rgba(215, 238, 255, 0.85);
+  background: linear-gradient(to bottom, #0A1230, #1B2B60);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 2px 0 var(--rule);
+}
+.ws__wing { fill: var(--game-ship-shade); }
+.ws__hull { fill: var(--game-ship); }
+.ws__glass { fill: var(--game-cockpit); }
+.ws__streaks i {
+  position: absolute;
+  right: 0;
+  width: 2px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--ws-streak);
+  transition: width 0.45s ease, opacity 0.45s ease;
+}
+.ws__streaks i:nth-child(1) { top: 6px;  right: 10px; }
+.ws__streaks i:nth-child(2) { top: 11px; right: 30px; opacity: 0.6; }
+.ws__streaks i:nth-child(3) { top: 16px; right: 18px; }
+.ws__streaks i:nth-child(4) { top: 21px; right: 40px; opacity: 0.7; }
+.ws__streaks i:nth-child(5) { top: 8px;  right: 44px; opacity: 0.5; }
+.ws__streaks i:nth-child(6) { top: 19px; right: 6px;  opacity: 0.6; }
+.ws__portal {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #F0FBFF 0%, #74E0FF 32%, #2F6AE0 66%, rgba(47, 106, 224, 0) 70%);
+  opacity: 0.2;
+  transform: scale(0.45);
+  transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.ws__ship {
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  width: 20px;
+  height: 14px;
+  transform: translate(0, -50%);
+  transition: transform 0.6s cubic-bezier(0.5, -0.35, 0.3, 1.35);
+}
+.ws__ship svg { display: block; width: 100%; height: 100%; }
+.ws__flame {
+  position: absolute;
+  top: 5px;
+  left: -7px;
+  width: 9px;
+  height: 4px;
+  border-radius: 2px 0 0 2px;
+  background: linear-gradient(to right, rgba(255, 138, 61, 0), #FF8A3D 45%, #FFD34D);
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 0.3s ease;
+}
+.setting[aria-checked="true"] .ws__streaks i { width: 14px; animation: ws-streak 0.7s linear infinite; }
+.setting[aria-checked="true"] .ws__streaks i:nth-child(2) { animation-duration: 0.55s; animation-delay: -0.2s; }
+.setting[aria-checked="true"] .ws__streaks i:nth-child(3) { animation-duration: 0.8s; animation-delay: -0.4s; }
+.setting[aria-checked="true"] .ws__streaks i:nth-child(4) { animation-duration: 0.6s; animation-delay: -0.1s; }
+.setting[aria-checked="true"] .ws__streaks i:nth-child(5) { animation-duration: 0.9s; animation-delay: -0.5s; }
+.setting[aria-checked="true"] .ws__streaks i:nth-child(6) { animation-duration: 0.65s; animation-delay: -0.3s; }
+.setting[aria-checked="true"] .ws__portal { opacity: 1; transform: scale(1); animation: ws-pulse 1.2s ease-in-out 0.5s infinite alternate; }
+.setting[aria-checked="true"] .ws__ship { transform: translate(27px, -50%) scale(0.6); }
+.setting[aria-checked="true"] .ws__flame { transform: scaleX(1); animation: ws-flicker 0.12s steps(2) infinite; }
+@keyframes ws-streak { from { transform: translateX(10px); } to { transform: translateX(-60px); } }
+@keyframes ws-pulse { to { transform: scale(1.12); filter: brightness(1.2); } }
+@keyframes ws-flicker { 50% { transform: scaleX(0.7); } }
+
 /* the day/night switch, shown inside the menu row */
 .setting .theme-toggle--inline { display: inline-block; pointer-events: none; box-shadow: 0 2px 0 var(--rule); }
 
