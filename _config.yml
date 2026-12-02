@@ -47,3 +47,5 @@ exclude:
   - LICENSE
   - vendor
   - .github
+  # Space Raider XD is a submodule; its README is for GitHub, not a page here
+  - space-raider-xd/README.md
