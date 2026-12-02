@@ -35,6 +35,14 @@
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
     </button>
   </div>
+  <nav class="menu__section" aria-labelledby="menu-pages">
+    <h2 class="menu__heading" id="menu-pages">Pages</h2>
+    <ul class="menu__pages">
+      <li><a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>Home</a></li>
+      <li><a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a></li>
+      <li><a href="{{ '/contact/' | relative_url }}"{% if page.url == '/contact/' %} aria-current="page"{% endif %}>Contact</a></li>
+    </ul>
+  </nav>
   <nav class="menu__section" aria-labelledby="menu-projects">
     <h2 class="menu__heading" id="menu-projects">Projects</h2>
     <ul class="menu__projects">
@@ -46,14 +54,6 @@
         </a>
       </li>
       {% endfor %}
-    </ul>
-  </nav>
-  <nav class="menu__section" aria-labelledby="menu-pages">
-    <h2 class="menu__heading" id="menu-pages">Pages</h2>
-    <ul class="menu__pages">
-      <li><a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>Home</a></li>
-      <li><a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a></li>
-      <li><a href="{{ '/contact/' | relative_url }}"{% if page.url == '/contact/' %} aria-current="page"{% endif %}>Contact</a></li>
     </ul>
   </nav>
   <div class="menu__section">
