@@ -51,7 +51,7 @@ The game was split between two of us. My parts:
 
 ## How it's built
 
-There's no game engine. The game runs on the small canvas framework from the course (a game loop, input, timers, image and sound loaders) and is organised around state machines. The game itself moves between title, menu, play, victory and game over states, and the player, boss, asteroids and power-ups each have their own states. Factories create the game objects, so a save file can rebuild the exact fight it came from.
+There's no game engine. The game runs on the small canvas framework from the course (a game loop, input, timers, image and sound loaders) and is organized around state machines. The game itself moves between title, menu, play, victory and game over states, and the player, boss, asteroids and power-ups each have their own states. Factories create the game objects, so a save file can rebuild the exact fight it came from.
 
 ## Bugs worth remembering
 
