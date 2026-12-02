@@ -20,7 +20,7 @@ layout: default
   </header>
 
   <figure class="wrap project-cover">
-    <img src="{{ page.cover | relative_url }}" alt="{{ page.cover_alt }}" width="960" height="600">
+    <img src="{{ page.cover | relative_url }}" alt="{{ page.cover_alt | escape }}" width="960" height="600">
     {% if page.cover_caption %}<figcaption>{{ page.cover_caption }}</figcaption>{% endif %}
   </figure>
 
@@ -43,7 +43,7 @@ layout: default
   <section class="wrap gallery" aria-label="More screenshots">
     {% for shot in page.gallery %}
     <figure>
-      <img src="{{ shot.src | relative_url }}" alt="{{ shot.alt }}" width="960" height="600" loading="lazy">
+      <img src="{{ shot.src | relative_url }}" alt="{{ shot.alt | escape }}" width="960" height="600" loading="lazy">
       <figcaption>{{ shot.caption }}</figcaption>
     </figure>
     {% endfor %}

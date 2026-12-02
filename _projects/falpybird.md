@@ -11,12 +11,24 @@ role: >-
 stack: [Kotlin, Jetpack Compose, Firebase Authentication, Firebase Realtime Database]
 when: Fall 2025
 repo: https://github.com/gregguu/FalpyBird
-cover: /assets/img/projects/falpybird/cover.svg
+cover: /assets/img/projects/falpybird/cover.png
 cover_alt: >-
-  Diagram of the app's screens: login and register lead to the main menu, which
-  opens the game, leaderboard, library, shop and settings. Firebase handles
-  accounts and the leaderboard.
-cover_caption: The app's screens and what Firebase handles behind them.
+  Three phone screenshots of FalpyBird: the main menu with “Tap to start”, a
+  run between two green pipes, and the shop where you spend 150 coins to roll
+  for a new bird.
+cover_caption: The main menu, a run in progress and the shop. The game screen and the shop are the parts I built.
+gallery:
+  - src: /assets/img/projects/falpybird/after-a-run.png
+    alt: >-
+      Three phone screenshots: the game over card with score and best, the bird
+      library with one bird selected and one locked, and the settings screen.
+    caption: The game over card, the bird library and the settings screen.
+  - src: /assets/img/projects/falpybird/screen-flow.svg
+    alt: >-
+      Diagram of the app's screens: login and register lead to the main menu,
+      which opens the game, leaderboard, library, shop and settings. Firebase
+      handles accounts and the leaderboard.
+    caption: How the eleven screens connect, and what Firebase handles behind them.
 # video:
 ---
 
