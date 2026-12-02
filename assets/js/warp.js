@@ -1,11 +1,11 @@
 /*
  * Warp jump between pages. Click a link to another page on this site and the
  * ship flies to it, goes to warp with the stars streaking past, and dives
- * through a blue portal that opens on the link. The next page opens out of
- * the same portal.
+ * through a blue portal that opens on the link. In between pages you see the
+ * ship racing through hyperspace, then it bursts out of a portal on the new page.
  *
  * Skipped with reduced motion, for links that leave the site, new tabs,
- * and links on the same page (like #contact).
+ * and links within the same page.
  */
 (function () {
   "use strict";
@@ -89,6 +89,67 @@
     ctx.restore();
   }
 
+  // ---------- Hyperspace: the ship alone, racing down a tunnel of light ----------
+  var SPACE = "#060A18";
+  function makeTunnel(W, H) {
+    var streaks = [];
+    for (var i = 0; i < 160; i++) {
+      streaks.push({ a: Math.random() * Math.PI * 2, r: Math.random() * Math.hypot(W, H) * 0.6, z: 0.3 + Math.random() * 0.7 });
+    }
+    return { streaks: streaks, rings: [0, 0.33, 0.66] };
+  }
+
+  function drawHyperspace(ctx, C, tun, W, H, t, dt, shipY, shipScale) {
+    var cx = W / 2, cy = H * 0.42;
+    var far = Math.hypot(W, H) * 0.65;
+    var bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, far);
+    bg.addColorStop(0, "#16306E");
+    bg.addColorStop(0.35, "#0B1838");
+    bg.addColorStop(1, SPACE);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // rings of light rushing past, like the inside of the portal
+    for (var k = 0; k < tun.rings.length; k++) {
+      tun.rings[k] = (tun.rings[k] + dt * 1.6) % 1;
+      var q = tun.rings[k];
+      var rr = 20 + q * q * far * 1.3;
+      ctx.strokeStyle = "rgba(90,190,255," + (0.35 * (1 - q)) + ")";
+      ctx.lineWidth = 2 + q * 10;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rr, rr * 0.8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // star streaks flying outward from the middle
+    ctx.lineCap = "round";
+    for (var i = 0; i < tun.streaks.length; i++) {
+      var st = tun.streaks[i];
+      var v = (300 + st.r * 3.2) * st.z;
+      st.r += v * dt;
+      if (st.r > far * 1.2) { st.r = Math.random() * 40; st.a = Math.random() * Math.PI * 2; }
+      var len = 10 + st.r * 0.35 * st.z;
+      var x1 = cx + Math.cos(st.a) * st.r, y1 = cy + Math.sin(st.a) * st.r * 0.85;
+      var x0 = cx + Math.cos(st.a) * Math.max(0, st.r - len), y0 = cy + Math.sin(st.a) * Math.max(0, st.r - len) * 0.85;
+      ctx.strokeStyle = "rgba(210,240,255," + (0.25 + 0.7 * st.z) + ")";
+      ctx.lineWidth = 0.8 + st.z * 2;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    }
+
+    // the ship, shaking a little at full speed, with a long flame
+    var sx = cx + (calm ? 0 : (Math.random() - 0.5) * 2.5);
+    var sy = shipY + (calm ? 0 : (Math.random() - 0.5) * 2.5);
+    var hc = { ship: "#DCE3F2", shade: "#9AA6C2", cockpit: "#93A8FF", flame: C.flame || "#F2A33A" };
+    ctx.save();
+    ctx.shadowColor = "rgba(120,200,255,0.8)";
+    ctx.shadowBlur = 24;
+    drawShip(ctx, hc, sx, sy, -Math.PI / 2, shipScale, 1.6 + Math.random() * 0.6);
+    ctx.restore();
+  }
+
   // ---------- Leaving: fly to the link and jump ----------
   var busy = false;
 
@@ -115,8 +176,9 @@
       stars.push({ x: Math.random() * W, y: Math.random() * H, z: 0.4 + Math.random() * 0.6 });
     }
 
-    var t0 = performance.now(), lastS = 0, done = false;
-    var END = 1050;
+    var t0 = performance.now(), lastS = 0, done = false, prev = t0;
+    var tunnel = makeTunnel(W, H);
+    var END = 1900; // portal by 1.05s, then hyperspace until the page changes
 
     function go() {
       if (done) return;
@@ -127,7 +189,18 @@
 
     function frame(now) {
       var ms = now - t0, t = ms / 1000;
+      var dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
       ctx.clearRect(0, 0, W, H);
+
+      // after the dive: only the ship, racing through hyperspace
+      if (t >= 1.05) {
+        var k = clamp((t - 1.05) / 0.3, 0, 1);
+        drawHyperspace(ctx, C, tunnel, W, H, t, dt, H * 0.62 - 20 * k, 1.6 + 0.6 * k);
+        if (ms >= END) { go(); return; }
+        requestAnimationFrame(frame);
+        return;
+      }
 
       var open = easeOutBack(clamp(t / 0.3, 0, 1));
       var s = easeIn(clamp((t - 0.12) / 0.68, 0, 1));
@@ -165,11 +238,11 @@
         drawShip(ctx, C, x, y, Math.atan2(ty, tx), scale, clamp(0.4 + speed * 8, 0.4, 2.2));
       }
 
-      // flash out of the portal and fill the screen
+      // the portal swallows the screen: hyperspace pours out of it
       if (t > 0.8) {
         var f = clamp((t - 0.8) / 0.25, 0, 1);
         var far = Math.hypot(Math.max(px, W - px), Math.max(py, H - py));
-        ctx.fillStyle = C.paper;
+        ctx.fillStyle = SPACE;
         ctx.globalAlpha = 1;
         ctx.beginPath();
         ctx.arc(px, py, R + (far - R) * easeIn(f), 0, Math.PI * 2);
@@ -183,7 +256,6 @@
         ctx.restore();
       }
 
-      if (ms >= END) { go(); return; }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
@@ -198,7 +270,7 @@
     var url;
     try { url = new URL(a.href, location.href); } catch (err) { return false; }
     if (url.origin !== location.origin) return false;
-    if (url.pathname === location.pathname && url.search === location.search) return false; // same page, e.g. #contact
+    if (url.pathname === location.pathname && url.search === location.search) return false; // a link within the same page
     // the game is its own app; just open it
     if (/^\/space-raider-xd\//.test(url.pathname)) return false;
     return true;
@@ -216,31 +288,55 @@
     var info = null;
     try { info = JSON.parse(sessionStorage.getItem(KEY)); sessionStorage.removeItem(KEY); } catch (e) { info = null; }
     root.classList.remove("warp-arriving");
-    if (!info || Date.now() - info.t > 4000 || calm) return;
+    if (!info || Date.now() - info.t > 4000 || calm) { root.style.backgroundColor = ""; return; }
     var C = colours();
     var cv = makeCanvas(), ctx = cv.ctx;
-    var W = innerWidth, H = innerHeight, px = W / 2, py = H * 0.42;
+    var W = innerWidth, H = innerHeight, cx = W / 2, cy = H * 0.42;
     var far = Math.hypot(W, H);
-    var t0 = performance.now();
+    var tunnel = makeTunnel(W, H);
+    var t0 = performance.now(), prev = t0;
+    root.style.backgroundColor = "";
+
     function frame(now) {
       var t = (now - t0) / 1000;
-      var f = clamp(t / 0.55, 0, 1);
-      var r = 40 + (far - 40) * (1 - Math.pow(1 - f, 3));
+      var dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
       ctx.clearRect(0, 0, W, H);
-      // the page shows through a growing hole in a paper sheet
-      ctx.fillStyle = C.paper;
-      ctx.fillRect(0, 0, W, H);
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
-      ctx.globalCompositeOperation = "source-over";
-      ctx.save();
-      ctx.shadowColor = "rgba(90,200,255,0.9)";
-      ctx.shadowBlur = 16;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "rgba(80,190,255," + (1 - f) + ")";
-      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-      if (f < 1) requestAnimationFrame(frame);
+
+      // 1. still in hyperspace for a moment
+      // 2. the tunnel shrinks into a portal and the page shows around it
+      var close = clamp((t - 0.45) / 0.45, 0, 1);
+      var hole = far * (1 - easeIn(close)) + 46 * easeIn(close);
+      if (close < 1) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, hole, 0, Math.PI * 2);
+        ctx.clip();
+        drawHyperspace(ctx, C, tunnel, W, H, t, dt, -999, 0);
+        ctx.restore();
+      }
+      // portal ring at the edge, then it closes up behind the ship
+      var ringR = close < 1 ? hole : 46 * (1 - clamp((t - 0.9) / 0.35, 0, 1));
+      if (ringR > 1) drawPortal(ctx, cx, cy, Math.min(ringR, 120), t * 7, C.dark);
+      if (ringR > 120) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(90,200,255,0.9)";
+        ctx.shadowColor = "rgba(90,200,255,0.9)";
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(cx, cy, ringR, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. the ship bursts out of the portal and flies up off the screen
+      var fly = clamp((t - 0.55) / 0.75, 0, 1);
+      if (fly < 1) {
+        var y = t < 0.55 ? H * 0.62 - 20 : cy - (cy + 80) * easeIn(fly) + (H * 0.62 - 20 - cy) * (1 - Math.min(1, fly * 4));
+        var scale = t < 0.55 ? 2.2 : 2.2 - 1.2 * Math.min(1, fly * 2);
+        drawShip(ctx, C, cx, y, -Math.PI / 2, scale, 1.2 - fly * 0.6);
+      }
+
+      if (t < 1.35) requestAnimationFrame(frame);
       else cv.el.remove();
     }
     requestAnimationFrame(frame);

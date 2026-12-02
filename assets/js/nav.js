@@ -1,8 +1,7 @@
 /*
- * Moves the underline in the header to the part of the site you're
- * looking at: Projects while the project list is on screen, Contact once
- * the footer comes up, and otherwise the page you're on (About, or
- * Projects on a project page).
+ * Moves the underline in the header to what you're looking at: Projects
+ * while the asteroid field is on screen, and otherwise the page you're on
+ * (About, Contact, or Projects on a project page).
  */
 (function () {
   "use strict";
@@ -15,7 +14,7 @@
   for (var i = 0; i < links.length; i++) {
     var href = links[i].getAttribute("href") || "";
     if (/#projects$/.test(href)) byName.projects = links[i];
-    else if (/#contact$/.test(href)) byName.contact = links[i];
+    else if (/\/contact\/$/.test(href)) byName.contact = links[i];
     else if (/\/about\/$/.test(href)) byName.about = links[i];
   }
 

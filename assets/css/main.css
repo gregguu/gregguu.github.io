@@ -909,37 +909,39 @@ kbd {
 
 /* ---------- Footer ---------- */
 
-.site-footer {
-  background: var(--footer-bg);
-  color: #D5DBE7;
-}
-[data-theme="dark"] .site-footer { border-top: 1px solid var(--rule); }
-.site-footer__inner { padding-block: 3.5rem 2.5rem; }
-.site-footer h2 { color: #fff; font-size: var(--step-3); }
-.site-footer p { max-width: 34em; }
-.site-footer a { color: #fff; }
-.site-footer a:hover { color: var(--amber); }
-.site-footer :focus-visible { outline-color: var(--amber); }
+.site-footer { border-top: 1px solid var(--rule); }
+.site-footer__inner { padding-block: 1.25rem 1.5rem; }
+.colophon { margin: 0; font-size: var(--step--1); color: var(--slate); }
+.colophon a { color: var(--slate); }
+
+/* Contact page: big keys you press */
+.contact { padding-bottom: clamp(3rem, 8vw, 6rem); }
 .contact-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 2rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0 0 4px;
   list-style: none;
-  margin: 1.5rem 0 0;
-  padding: 0;
-  font-family: var(--font-head);
-  font-weight: 600;
-  font-size: var(--step-1);
+  max-width: 56rem;
 }
-.site-footer .colophon {
-  max-width: none;
-  margin: 3rem 0 0;
-  padding-top: 1.5rem;
-  border-top: 1px solid #333E57;
-  font-size: var(--step--1);
-  color: #A9B3C7;
+.contact-link {
+  display: grid;
+  gap: 0.2rem;
+  padding: 1.25rem 1.4rem;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius-screen);
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: 0 4px 0 var(--rule);
+  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out, border-color 0.15s ease;
 }
-.colophon a { color: #D5DBE7; }
+.contact-link:hover { color: var(--ink); border-color: var(--signal); box-shadow: 0 4px 0 var(--signal); }
+.contact-link:active { transform: translateY(4px); box-shadow: 0 0 0 var(--signal); }
+.contact-link__name { font-family: var(--font-head); font-weight: 700; font-size: var(--step-2); }
+.contact-link:hover .contact-link__name { color: var(--signal); }
+.contact-link__note { font-size: var(--step--1); color: var(--slate); }
 
 /* ---------- Responsive ---------- */
 

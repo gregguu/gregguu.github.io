@@ -1,16 +1,5 @@
-{% assign links = site.data.profile.links %}
-<footer class="site-footer" id="contact">
+<footer class="site-footer">
   <div class="wrap site-footer__inner">
-    <div class="contact">
-      <h2>Contact</h2>
-      <p>Looking for internships and junior developer roles.</p>
-      <ul class="contact-links">
-        <li><a href="{{ links.linkedin }}">LinkedIn</a></li>
-        <li><a href="{{ links.github }}">GitHub</a></li>
-        {% if links.email and links.email != "" %}<li><a href="mailto:{{ links.email }}">Send an email</a></li>{% endif %}
-        <li><a href="{{ links.business }}">SystemBuddy</a></li>
-      </ul>
-    </div>
     <p class="colophon">Built with Jekyll and hosted on GitHub Pages. <a href="https://github.com/{{ site.github_username }}/{{ site.github_username }}.github.io">View the source for this site</a>.</p>
   </div>
 </footer>

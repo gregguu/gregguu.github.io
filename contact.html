@@ -1,0 +1,19 @@
+---
+layout: default
+title: Contact
+permalink: /contact/
+description: Contact Gregory Guzman on LinkedIn or GitHub.
+---
+{% assign links = site.data.profile.links %}
+<article class="wrap contact">
+  <header class="page-head">
+    <h1>Contact</h1>
+    <p class="lede">Looking for internships and junior developer roles.</p>
+  </header>
+  <ul class="contact-links">
+    <li><a class="contact-link" href="{{ links.linkedin }}"><span class="contact-link__name">LinkedIn</span><span class="contact-link__note">The fastest way to reach me</span></a></li>
+    <li><a class="contact-link" href="{{ links.github }}"><span class="contact-link__name">GitHub</span><span class="contact-link__note">All my code, @{{ site.github_username }}</span></a></li>
+    {% if links.email and links.email != "" %}<li><a class="contact-link" href="mailto:{{ links.email }}"><span class="contact-link__name">Email</span><span class="contact-link__note">{{ links.email }}</span></a></li>{% endif %}
+    <li><a class="contact-link" href="{{ links.business }}"><span class="contact-link__name">SystemBuddy</span><span class="contact-link__note">My business</span></a></li>
+  </ul>
+</article>
