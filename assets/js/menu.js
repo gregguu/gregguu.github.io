@@ -4,7 +4,10 @@
  * closes it.
  *
  * When the header links are showing, they fly into the menu button one by
- * one before the menu opens, and fly back out to their places when it closes.
+ * one. Only then does the menu open: it grows out of the button as a circle
+ * with a glowing rim and a burst of star streaks, and its items appear one
+ * after another. Closing shrinks it back into the button, then the links
+ * fly back out to their places.
  */
 (function () {
   "use strict";
@@ -35,10 +38,82 @@
       { duration: 180, easing: "ease-out" });
   }
 
+  // ---------- The space reveal ----------
+  var fx = document.createElement("canvas");
+  fx.className = "menu__fx";
+  fx.setAttribute("aria-hidden", "true");
+  dialog.insertBefore(fx, dialog.firstChild);
+  var items = dialog.querySelectorAll(".menu__top, .menu__heading, .menu__projects li, .menu__pages li, .setting");
+  Array.prototype.forEach.call(items, function (el, i) {
+    el.classList.add("stagger");
+    el.style.setProperty("--i", i);
+  });
+  var REVEAL = 1100;
+
+  function burst(ox, oy, radius) {
+    var w = dialog.clientWidth, h = dialog.clientHeight;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    fx.width = Math.round(w * dpr);
+    fx.height = Math.round(h * dpr);
+    var ctx = fx.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var dark = root.getAttribute("data-theme") === "dark";
+    var stars = [];
+    for (var i = 0; i < 80; i++) {
+      stars.push({ a: Math.random() * Math.PI * 2, d: Math.random() * 20, v: 250 + Math.random() * 700, z: 0.3 + Math.random() * 0.7 });
+    }
+    var t0 = performance.now();
+    function frame(now) {
+      var t = (now - t0) / 1000;
+      ctx.clearRect(0, 0, w, h);
+      var k = Math.min(1, t / (REVEAL / 1000));
+      var e = 1 - Math.pow(1 - k, 3);
+      // star streaks shooting out from the button
+      var fade = Math.max(0, 1 - Math.max(0, t - 0.6) / 0.6);
+      ctx.lineCap = "round";
+      for (var i = 0; i < stars.length; i++) {
+        var st = stars[i];
+        st.d += st.v * (1 - k * 0.7) / 60;
+        var len = 6 + st.v * 0.04 * (1 - k);
+        var x1 = ox + Math.cos(st.a) * st.d, y1 = oy + Math.sin(st.a) * st.d;
+        var x0 = ox + Math.cos(st.a) * Math.max(0, st.d - len), y0 = oy + Math.sin(st.a) * Math.max(0, st.d - len);
+        ctx.strokeStyle = (dark ? "rgba(200,235,255," : "rgba(39,90,200,") + (fade * (0.25 + 0.6 * st.z)) + ")";
+        ctx.lineWidth = 0.8 + st.z * 1.6;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      }
+      // the glowing rim of the opening circle
+      if (k < 1) {
+        ctx.save();
+        ctx.shadowColor = "rgba(90,200,255,0.9)";
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(110,215,255," + (1 - k * 0.8) + ")";
+        ctx.beginPath(); ctx.arc(ox, oy, Math.max(1, radius * e), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      if (t < 1.25) requestAnimationFrame(frame);
+      else ctx.clearRect(0, 0, w, h);
+    }
+    requestAnimationFrame(frame);
+  }
+
   function showMenu() {
     dialog.showModal();
     opener.setAttribute("aria-expanded", "true");
     root.classList.add("menu-open");
+    if (calm) { dialog.classList.add("is-shown"); return; }
+    // grow out of the button
+    var r = dialog.getBoundingClientRect(), b = opener.getBoundingClientRect();
+    var ox = b.left + b.width / 2 - r.left, oy = b.top + b.height / 2 - r.top;
+    var radius = Math.hypot(Math.max(ox, r.width - ox), Math.max(oy, r.height - oy)) + 30;
+    dialog.style.setProperty("--ox", ox + "px");
+    dialog.style.setProperty("--oy", oy + "px");
+    dialog.style.setProperty("--or", radius + "px");
+    dialog.classList.remove("is-closing");
+    dialog.classList.add("is-opening");
+    requestAnimationFrame(function () { dialog.classList.add("is-shown"); });
+    burst(ox, oy, radius);
+    setTimeout(function () { dialog.classList.remove("is-opening"); }, REVEAL + 20);
   }
 
   function open() {
@@ -63,9 +138,19 @@
     });
   }
 
-  function close() {
-    if (dialog.open) dialog.close();
+  // shrink back into the button, then really close
+  function close(quick) {
+    if (!dialog.open || dialog.classList.contains("is-closing")) return;
+    if (quick || calm) { dialog.classList.remove("is-shown"); dialog.close(); return; }
+    dialog.classList.remove("is-shown", "is-opening");
+    dialog.classList.add("is-closing");
+    setTimeout(function () {
+      dialog.classList.remove("is-closing");
+      dialog.close();
+    }, 340);
   }
+  // Esc: play the closing animation instead of vanishing
+  dialog.addEventListener("cancel", function (e) { e.preventDefault(); close(); });
 
   // links come back out in the reverse order they went in
   function untuck() {
@@ -91,7 +176,7 @@
   });
 
   opener.addEventListener("click", open);
-  dialog.querySelector("[data-menu-close]").addEventListener("click", close);
+  dialog.querySelector("[data-menu-close]").addEventListener("click", function () { close(); });
   // a click on the dark backdrop (outside the panel) closes it
   dialog.addEventListener("click", function (e) {
     if (e.target === dialog) {
@@ -110,7 +195,7 @@
       if (typeof window.ggWarpTo !== "function") return;
       e.preventDefault();
       var box = a.getBoundingClientRect();
-      close();
+      close(true);
       window.ggWarpTo(a.href, box);
     });
   });
