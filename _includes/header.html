@@ -58,6 +58,20 @@
   </nav>
   <div class="menu__section">
     <h2 class="menu__heading">Settings</h2>
+    <button class="setting" type="button" role="switch" aria-checked="false" data-theme-setting>
+      <span class="setting__text">
+        <span class="setting__label">Dark mode</span>
+        <span class="setting__hint">Day or night sky</span>
+      </span>
+      <span class="theme-toggle theme-toggle--inline" aria-hidden="true">
+        <span class="tt">
+          <span class="tt__night"></span>
+          <span class="tt__stars"><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="tt__clouds"><i></i><i></i></span>
+          <span class="tt__knob"><span class="tt__craters"><i></i><i></i><i></i></span></span>
+        </span>
+      </span>
+    </button>
     <button class="setting" type="button" role="switch" aria-checked="true" data-setting-warp>
       <span class="setting__text">
         <span class="setting__label">Warp animation</span>

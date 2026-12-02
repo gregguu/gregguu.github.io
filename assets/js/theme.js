@@ -8,7 +8,8 @@
   "use strict";
 
   var root = document.documentElement;
-  var button = document.querySelector(".theme-toggle");
+  var button = document.querySelector("button.theme-toggle");
+  var setting = document.querySelector("[data-theme-setting]"); // the same switch, inside the menu
   var meta = document.querySelector('meta[name="theme-color"]');
   var system = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -24,22 +25,25 @@
       button.setAttribute("aria-pressed", dark ? "true" : "false");
       button.title = dark ? "Switch to light mode" : "Switch to dark mode";
     }
+    if (setting) setting.setAttribute("aria-checked", dark ? "true" : "false");
     // surface.js listens for this to recolour the dot grid
     document.dispatchEvent(new CustomEvent("themechange", { detail: { theme: theme } }));
   }
 
   apply(root.getAttribute("data-theme") === "dark" ? "dark" : "light");
 
+  function flip() {
+    var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    try { localStorage.setItem("theme", next); } catch (e) {}
+    apply(next);
+    // short buzz on phones, like the game does
+    if (navigator.vibrate) navigator.vibrate(8);
+  }
   if (button) {
     button.hidden = false;
-    button.addEventListener("click", function () {
-      var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      try { localStorage.setItem("theme", next); } catch (e) {}
-      apply(next);
-      // short buzz on phones, like the game does
-      if (navigator.vibrate) navigator.vibrate(8);
-    });
+    button.addEventListener("click", flip);
   }
+  if (setting) setting.addEventListener("click", flip);
 
   var onSystem = function (e) {
     if (!saved()) apply(e.matches ? "dark" : "light");

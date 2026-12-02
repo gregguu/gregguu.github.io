@@ -3,8 +3,8 @@
  * the warp animation off. It's a <dialog>, so focus stays inside it and Esc
  * closes it.
  *
- * When the header links are showing, they fly into the menu button one by
- * one. Only then does the menu open: it grows out of the button as a circle
+ * When the header links and the day/night switch are showing, they fly into
+ * the menu button one by one. Only then does the menu open: it grows out of the button as a circle
  * with a glowing rim and a burst of star streaks, and its items appear one
  * after another. Closing shrinks it back into the button, then the links
  * fly back out to their places.
@@ -19,11 +19,13 @@
   var KEY = "gg-anim";
 
   var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var navLinks = Array.prototype.slice.call(document.querySelectorAll(".site-nav li"));
+  // everything in the header that tucks into the menu, left to right
+  var tuckable = Array.prototype.slice.call(document.querySelectorAll(".site-nav li, .site-header button.theme-toggle"));
   var busy = false, tucked = [];
 
-  function navShowing() {
-    return !calm && navLinks.length && navLinks[0].offsetParent !== null && typeof navLinks[0].animate === "function";
+  function showing() {
+    if (calm || !tuckable.length || typeof tuckable[0].animate !== "function") return [];
+    return tuckable.filter(function (el) { return el.offsetParent !== null && !el.hidden; });
   }
 
   // how far each link has to travel to land in the middle of the button
@@ -118,10 +120,11 @@
 
   function open() {
     if (busy || dialog.open) return;
-    if (!navShowing()) { showMenu(); return; }
+    var visible = showing();
+    if (!visible.length) { showMenu(); return; }
     busy = true;
-    // the link closest to the button goes in first
-    var order = navLinks.slice().reverse();
+    // the one closest to the button goes in first
+    var order = visible.slice().reverse();
     var left = order.length;
     tucked = order.map(function (li, i) {
       var d = offsetToButton(li);

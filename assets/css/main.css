@@ -1076,6 +1076,8 @@ html.menu-open { overflow: hidden; }
 }
 .setting[aria-checked="true"] .setting__switch { background: var(--primary); }
 .setting[aria-checked="true"] .setting__switch::after { transform: translateX(1.1rem); }
+/* the day/night switch, shown inside the menu row */
+.setting .theme-toggle--inline { display: inline-block; pointer-events: none; box-shadow: 0 2px 0 var(--rule); }
 
 /* Phones: the menu holds the page links, so the header keeps only the buttons */
 @media (max-width: 560px) {
