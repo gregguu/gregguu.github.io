@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" role="img" aria-labelledby="t">
+  <title id="t">FalpyBird screens: login and register lead to the main menu, which opens the game, leaderboard, library, shop and settings. Firebase handles accounts and the leaderboard.</title>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#1E2847" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#7C88A8"/>
+    </marker>
+  </defs>
+  <rect width="960" height="600" fill="#131B33"/>
+  <rect width="960" height="600" fill="url(#grid)"/>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <!-- phone -->
+    <rect x="56" y="70" width="230" height="440" rx="30" fill="#1B2545" stroke="#7C88A8" stroke-width="2.5"/>
+    <rect x="80" y="110" width="182" height="350" rx="10" fill="#2B3657"/>
+    <rect x="140" y="88" width="62" height="8" rx="4" fill="#7C88A8"/>
+    <!-- simple pipes and a round bird (generic, not the original game's art) -->
+    <rect x="200" y="110" width="34" height="120" fill="#5FBF77"/>
+    <rect x="200" y="300" width="34" height="160" fill="#5FBF77"/>
+    <circle cx="134" cy="262" r="17" fill="#F2A33A"/>
+    <circle cx="140" cy="257" r="4" fill="#131B33"/>
+    <path d="M150 264l10 3-10 3z" fill="#DCE3F2"/>
+    <text x="171" y="150" font-size="26" font-weight="700" fill="#DCE3F2" text-anchor="middle">12</text>
+    <!-- flow -->
+    <g fill="#DCE3F2" font-size="19">
+      <rect x="360" y="90" width="160" height="56" rx="8" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+      <text x="440" y="124" text-anchor="middle">Login / Register</text>
+      <rect x="360" y="250" width="160" height="56" rx="8" fill="#1B2545" stroke="#F2A33A" stroke-width="2.5"/>
+      <text x="440" y="284" text-anchor="middle" font-weight="600">Main menu</text>
+      <rect x="600" y="70" width="150" height="48" rx="8" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+      <text x="675" y="100" text-anchor="middle">Game</text>
+      <rect x="790" y="70" width="130" height="48" rx="8" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+      <text x="855" y="100" text-anchor="middle">Game over</text>
+      <rect x="600" y="160" width="150" height="48" rx="8" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+      <text x="675" y="190" text-anchor="middle">Leaderboard</text>
+      <rect x="600" y="250" width="150" height="48" rx="8" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+      <text x="675" y="280" text-anchor="middle">Library</text>
+      <rect x="600" y="340" width="150" height="48" rx="8" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+      <text x="675" y="370" text-anchor="middle">Shop (coins)</text>
+      <rect x="600" y="430" width="150" height="48" rx="8" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+      <text x="675" y="460" text-anchor="middle">Settings</text>
+    </g>
+    <path d="M440 146V242" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M520 270C560 270 560 94 592 94" fill="none" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M520 276C560 276 560 184 592 184" fill="none" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M520 278H592" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M520 282C560 282 560 364 592 364" fill="none" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M520 288C560 288 560 454 592 454" fill="none" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M750 94H782" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+    <!-- firebase -->
+    <path d="M330 540H920" stroke="#8FC9FF" stroke-width="3" stroke-dasharray="10 8"/>
+    <path d="M440 146V160M440 160H350V540M750 184H780V540" fill="none" stroke="#8FC9FF" stroke-width="2" stroke-dasharray="6 6"/>
+    <text x="360" y="574" font-size="21" fill="#8FC9FF">Firebase: accounts and the top 10 leaderboard</text>
+  </g>
+</svg>

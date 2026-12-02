@@ -1,0 +1,41 @@
+---
+title: FalpyBird
+order: 4
+context: Team assignment at John Abbott College
+summary: >-
+  A Flappy Bird style Android game with accounts, a leaderboard and unlockable
+  birds, built with Kotlin and Jetpack Compose.
+role: >-
+  Three-person team with Vladyslav Ponomarchuk and Tristan Raymond. We planned
+  the work with GitHub issues and merged it through pull requests.
+stack: [Kotlin, Jetpack Compose, Firebase Authentication, Firebase Realtime Database]
+when: Fall 2025
+repo: https://github.com/gregguu/FalpyBird
+cover: /assets/img/projects/falpybird/cover.svg
+cover_alt: >-
+  Diagram of the app's screens: login and register lead to the main menu, which
+  opens the game, leaderboard, library, shop and settings. Firebase handles
+  accounts and the leaderboard.
+cover_caption: The app's screens and what Firebase handles behind them.
+# video:
+---
+
+## What it is
+
+FalpyBird is a quick, replayable tap-to-fly game for Android. The game itself is the familiar one: tap to flap and get through the gaps in the pipes. The assignment was really about everything around it, so we built a full app: accounts, saved coins, a leaderboard and a shop for new bird colors.
+
+## Features
+
+- **Accounts**: register and log in with Firebase Authentication.
+- **The game**: tap to flap, scrolling pipes, hitboxes, a score counter and a game over screen.
+- **Leaderboard**: the top 10 scores, stored in the Firebase Realtime Database.
+- **Coins and unlocks**: earn coins while playing, spend them on rolls for new bird colors, then pick your bird in the library.
+- **Settings**: music and sound effects on or off.
+
+## How it's built
+
+The app is written in Kotlin with Jetpack Compose and Material 3. Navigation Compose moves between the eleven screens, and view models (with factories) hold the game state, coins, sound settings and login state, so screens stay simple and survive rotation.
+
+## Team
+
+Built with Vladyslav Ponomarchuk and Tristan Raymond. My repo is a copy of our team repo, shared with the team's OK.
