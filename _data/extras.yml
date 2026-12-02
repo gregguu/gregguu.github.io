@@ -16,11 +16,11 @@ community:
     summary: >-
       I run a multi-server Minecraft RPG network and write the plugins
       that power it, from guilds and guild wars to cross-server queues.
-  - name: moba.club
+  - name: Spirit Rift
     link: https://moba.club
     summary: >-
-      I host my own game servers, including moba.club, which runs Spirit Rift,
-      an anime-style arena game you play in the browser.
+      I made Spirit Rift, an anime-style arena game you play in the browser
+      (1v1 up to 5v5, three lanes), and I host it on my own server at moba.club.
 
 # Interests outside of class.
 interests:

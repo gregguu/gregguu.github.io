@@ -9,8 +9,8 @@
 - group: Games and servers
   items: [Paper and Spigot plugins, Velocity proxy, Pterodactyl, HTML5 Canvas, State machines]
 
-- group: Mobile
-  items: [Jetpack Compose, Android]
+- group: Web and mobile
+  items: [React, React Native and Expo, Jetpack Compose, Android]
 
 - group: Tools
   items: [Git and GitHub, Maven, Gradle, IntelliJ IDEA, Visual Studio, Android Studio, draw.io]

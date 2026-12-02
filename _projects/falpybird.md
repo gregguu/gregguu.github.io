@@ -6,8 +6,8 @@ summary: >-
   A Flappy Bird style Android game with accounts, a leaderboard and unlockable
   birds, built with Kotlin and Jetpack Compose.
 role: >-
-  Three-person team with Vladyslav Ponomarchuk and Tristan Raymond. We planned
-  the work with GitHub issues and merged it through pull requests.
+  Three-person team with Vladyslav Ponomarchuk and Tristan Raymond. I built the
+  gameplay and game screen, the shop, coins and library, and part of the leaderboard.
 stack: [Kotlin, Jetpack Compose, Firebase Authentication, Firebase Realtime Database]
 when: Fall 2025
 repo: https://github.com/gregguu/FalpyBird
@@ -36,6 +36,12 @@ FalpyBird is a quick, replayable tap-to-fly game for Android. The game itself is
 
 The app is written in Kotlin with Jetpack Compose and Material 3. Navigation Compose moves between the eleven screens, and view models (with factories) hold the game state, coins, sound settings and login state, so screens stay simple and survive rotation.
 
+## What I built
+
+- **The game itself**: the game screen, the bird and pipes, flapping, collisions and scoring.
+- **The shop, coins and library**: earning coins, rolling for new bird colors and choosing your bird.
+- **Part of the leaderboard.**
+
 ## Team
 
-Built with Vladyslav Ponomarchuk and Tristan Raymond. My repo is a copy of our team repo, shared with the team's OK.
+Built with Vladyslav Ponomarchuk and Tristan Raymond. We planned the work with GitHub issues and merged it through pull requests. My repo is a copy of our team repo, shared with the team's OK.
