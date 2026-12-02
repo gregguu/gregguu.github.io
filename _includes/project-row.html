@@ -9,7 +9,7 @@
     <p>{{ p.summary }}</p>
     <p class="project-row__stack">Built with {{ p.stack | array_to_sentence_string }}.</p>
     <ul class="link-row">
-      <li><a href="{{ p.url | relative_url }}">Read the case study</a></li>
+      <li><a href="{{ p.url | relative_url }}">Learn more<span class="visually-hidden"> about {{ p.title }}</span></a></li>
       <li><a href="{{ p.repo }}">Code on GitHub</a></li>
       {% if p.demo %}<li><a href="{{ p.demo }}">Play it in your browser</a></li>{% endif %}
     </ul>

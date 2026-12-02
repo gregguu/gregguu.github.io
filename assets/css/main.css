@@ -558,3 +558,13 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
 @media (max-width: 370px) {
   .site-header__inner { flex-wrap: wrap; padding-block: 0.6rem; gap: 0.25rem 1rem; }
 }
+
+/* Text for screen readers only */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
