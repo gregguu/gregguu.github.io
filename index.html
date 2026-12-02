@@ -1,0 +1,61 @@
+---
+layout: default
+body_class: home
+scripts:
+  - /assets/js/arcade.js
+---
+{% assign profile = site.data.profile %}
+<section class="wrap hero">
+  <div class="hero__text">
+    <h1 class="hero__name"><span>{{ profile.first_name }}</span> <span>{{ profile.last_name }}</span></h1>
+    <p class="lede">Computer Science student at {{ profile.school }}. I've been coding for more than ten years, starting with Minecraft. Today I build multiplayer server systems and games, and I run my own business, <a href="{{ profile.links.business }}">SystemBuddy</a>.</p>
+    <ul class="link-row link-row--buttons">
+      <li><a class="btn btn--primary" href="#projects">See my projects</a></li>
+      <li><a class="btn" href="{{ profile.links.github }}">GitHub profile</a></li>
+    </ul>
+    <p class="hero__aside">The game on this page is a small tribute to Space Raider XD, my Game Programming final project, written from scratch for this site.</p>
+  </div>
+  {% include arcade.html %}
+</section>
+
+<section class="wrap section" id="projects" aria-labelledby="projects-title">
+  <div class="section__head">
+    <h2 id="projects-title">Projects</h2>
+    <p>Each project has a public repository with a README explaining what it does and how it's built.</p>
+  </div>
+  {% assign projects = site.projects | sort: 'order' %}
+  {% for project in projects %}
+    {% include project-row.html project=project %}
+  {% endfor %}
+</section>
+
+<section class="band" aria-labelledby="business-title">
+  <div class="wrap business">
+    <div class="business__intro">
+      <h2 id="business-title">SystemBuddy, my business</h2>
+      <p>SystemBuddy is an IT service and operations platform. It puts the help desk, IT operations and HR on one system, so a team doesn't need a separate tool for each. Customers can host it on their own servers or use SystemBuddy Cloud, in English or French.</p>
+      <p><a href="{{ profile.links.business }}">Visit systembuddy.net</a></p>
+    </div>
+    <dl class="business__list">
+      <div><dt>Service desk</dt><dd>Tickets with priorities, SLAs, approvals and a knowledge base.</dd></div>
+      <div><dt>IT operations</dt><dd>Asset inventory, monitoring, patching, scripts, remote tools and backups, tied to each device.</dd></div>
+      <div><dt>People and HR</dt><dd>Onboarding, offboarding, training, scheduling and leave.</dd></div>
+      <div><dt>Security</dt><dd>Network exposure checks, email and domain protection, and phishing-awareness training.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="wrap section" aria-labelledby="path-title">
+  <div class="section__head">
+    <h2 id="path-title">How I got here</h2>
+  </div>
+  <ol class="path">
+    {% for step in site.data.path %}
+    <li>
+      <h3>{{ step.title }}</h3>
+      <p>{{ step.text }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="section__more"><a href="{{ '/about/' | relative_url }}">More about me, my skills and what I do outside class</a></p>
+</section>

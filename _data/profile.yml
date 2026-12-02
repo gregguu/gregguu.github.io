@@ -1,0 +1,16 @@
+# Personal details used across the site.
+# Change a value here and it updates everywhere it appears.
+
+name: Gregory Guzman
+first_name: Gregory
+last_name: Guzman
+school: John Abbott College
+program: Computer Science
+
+links:
+  github: https://github.com/gregguu
+  # TODO: replace with your real LinkedIn profile URL
+  linkedin: https://www.linkedin.com/in/your-linkedin-handle
+  # Optional: add an email address to show a "Send an email" link
+  email: ""
+  business: https://systembuddy.net/
