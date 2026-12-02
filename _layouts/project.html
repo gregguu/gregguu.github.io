@@ -2,9 +2,6 @@
 layout: default
 ---
 {% assign projects = site.projects | sort: 'order' %}
-{% for p in projects %}{% if p.url == page.url %}
-  {% if forloop.last %}{% assign next = projects.first %}{% else %}{% assign next_index = forloop.index %}{% assign next = projects[next_index] %}{% endif %}
-{% endif %}{% endfor %}
 <article class="project">
   <header class="wrap project-head">
     <p class="crumbs"><a href="{{ '/#projects' | relative_url }}">Projects</a> <span aria-hidden="true">/</span> <span>{{ page.title }}</span></p>
@@ -76,14 +73,4 @@ layout: default
   </section>
   {% endif %}
 
-  <nav class="wrap" aria-label="More projects">
-    <a class="next-card" href="{{ next.url | relative_url }}">
-      <span class="next-card__cover"><img src="{{ next.cover | relative_url }}" alt="" width="960" height="600" loading="lazy"></span>
-      <span class="next-card__text">
-        <span class="next-card__label">Next project</span>
-        <span class="next-card__title">{{ next.title }}</span>
-        <span class="next-card__summary">{{ next.summary }}</span>
-      </span>
-    </a>
-  </nav>
 </article>

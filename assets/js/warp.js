@@ -14,6 +14,11 @@
   var root = document.documentElement;
   var KEY = "gg-warp";
 
+  // the visitor can turn the warp off in the menu
+  function animOff() {
+    try { return localStorage.getItem("gg-anim") === "off"; } catch (e) { return false; }
+  }
+
   function colours() {
     var css = getComputedStyle(root);
     var get = function (n) { return css.getPropertyValue(n).trim(); };
@@ -214,13 +219,12 @@
   // ---------- Leaving: fly to the link and jump ----------
   var busy = false;
 
-  function jump(link, href) {
+  function jump(box, href) {
     busy = true;
     window.ggWarping = true;
     var C = colours();
     var cv = makeCanvas(), ctx = cv.ctx;
     var W = innerWidth, H = innerHeight;
-    var box = link.getBoundingClientRect();
     var px = box.left + box.width / 2, py = box.top + box.height / 2;
     var R = clamp(Math.max(box.width, box.height) * 0.9, 52, 110);
 
@@ -366,7 +370,7 @@
   }
 
   function shouldWarp(e, a) {
-    if (calm || busy) return false;
+    if (calm || busy || animOff()) return false;
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false;
     if (!a || a.target === "_blank" || a.hasAttribute("download") || a.hasAttribute("data-no-warp")) return false;
     var url;
@@ -382,8 +386,14 @@
     var a = e.target.closest ? e.target.closest("a[href]") : null;
     if (!shouldWarp(e, a)) return;
     e.preventDefault();
-    jump(a, a.href);
+    jump(a.getBoundingClientRect(), a.href);
   });
+
+  // used by the menu: warp from a link that has just been hidden
+  window.ggWarpTo = function (href, box) {
+    if (calm || busy || animOff()) { location.href = href; return; }
+    jump(box, href);
+  };
 
   // ---------- Arriving: open out of the portal ----------
   function arrive() {

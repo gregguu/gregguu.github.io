@@ -18,6 +18,52 @@
           <span class="tt__knob"><span class="tt__craters"><i></i><i></i><i></i></span></span>
         </span>
       </button>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-open>
+        <span class="visually-hidden">Menu</span>
+        <span class="menu-btn__bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
     </div>
   </div>
 </header>
+
+{% assign menu_projects = site.projects | sort: 'order' %}
+<dialog class="menu" id="site-menu" aria-labelledby="menu-title">
+  <div class="menu__top">
+    <p class="menu__title" id="menu-title">Menu</p>
+    <button class="menu__close" type="button" data-menu-close>
+      <span class="visually-hidden">Close menu</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <nav class="menu__section" aria-labelledby="menu-projects">
+    <h2 class="menu__heading" id="menu-projects">Projects</h2>
+    <ul class="menu__projects">
+      {% for p in menu_projects %}
+      <li>
+        <a href="{{ p.url | relative_url }}"{% if page.url == p.url %} aria-current="page"{% endif %}>
+          <span class="menu__thumb"><img src="{{ p.cover | relative_url }}" alt="" width="96" height="60" loading="lazy"></span>
+          <span class="menu__text"><span class="menu__name">{{ p.title }}</span><span class="menu__tag">{{ p.tagline }}</span></span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </nav>
+  <nav class="menu__section" aria-labelledby="menu-pages">
+    <h2 class="menu__heading" id="menu-pages">Pages</h2>
+    <ul class="menu__pages">
+      <li><a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>Home</a></li>
+      <li><a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a></li>
+      <li><a href="{{ '/contact/' | relative_url }}"{% if page.url == '/contact/' %} aria-current="page"{% endif %}>Contact</a></li>
+    </ul>
+  </nav>
+  <div class="menu__section">
+    <h2 class="menu__heading">Settings</h2>
+    <button class="setting" type="button" role="switch" aria-checked="true" data-setting-warp>
+      <span class="setting__text">
+        <span class="setting__label">Warp animation</span>
+        <span class="setting__hint">The ship flies you between pages</span>
+      </span>
+      <span class="setting__switch" aria-hidden="true"></span>
+    </button>
+  </div>
+</dialog>
