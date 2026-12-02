@@ -5,6 +5,9 @@
  * Move the mouse over the field (or press WASD) and the ship follows you.
  * Leave it alone for a few seconds and it goes back to flying itself.
  *
+ * The ship has three hits of hull. Lose them all and it catches fire, spins
+ * out and explodes, then a new one flies in, blinking until it's safe.
+ *
  * The projects are big asteroids, placed somewhere new on every visit and
  * drifting slowly. Click one and the ship flies over and shoots it open to
  * show the project. A refresh closes them all again.
@@ -18,6 +21,7 @@
   var canvas = field.querySelector(".field__canvas");
   var ctx = canvas.getContext("2d");
   var scoreEl = field.querySelector("[data-score]");
+  var hullEl = field.querySelector("[data-hull]");
   var bestEl = field.querySelector("[data-best]");
   var hint = field.querySelector("[data-hint]");
   var rockEls = Array.prototype.slice.call(field.querySelectorAll("[data-rock]"));
@@ -30,6 +34,8 @@
   var W = 0, H = 0, dpr = 1;
   var C = {};
   var ship, bullets = [], rocks = [], drops = [], sparks = [], chunks = [], projects = [];
+  var smoke = [], rings = [], pending = null, smokeTimer = 0;
+  var HULL = 3;
   var control = "auto", lastInput = 0, keys = {};
   // A click on an asteroid: the ship flies under it and shoots until it cracks
   var attack = null; // { p, fx, fy, tx, ty, t, dur, after }
@@ -187,7 +193,8 @@
       p.y = p.by + p.oy;
     });
     if (!ship) {
-      ship = { x: W * 0.5, y: H - 80, r: 13, shield: 0, triple: 0, hurt: 0 };
+      ship = { x: W * 0.5, y: H - 80, r: 13, shield: 0, triple: 0, hurt: 0,
+        hp: HULL, state: "alive", timer: 0, angle: 0, vx: 0, vy: 0, spin: 0, fromY: 0 };
     }
     ship.x = Math.min(Math.max(ship.x, 20), W - 20);
     ship.y = Math.min(Math.max(ship.y, H * 0.12), H - 30);
@@ -291,6 +298,111 @@
     return best ? best.x : W * 0.5 + Math.sin(t * 0.6) * W * 0.3;
   }
 
+  // ---------- Damage, burning, explosion, respawn ----------
+  function setHull(n) {
+    ship.hp = n;
+    if (hullEl) hullEl.textContent = n;
+  }
+
+  function damageShip() {
+    setHull(ship.hp - 1);
+    ship.hurt = 1.2;
+    shake(8, 0.3);
+    burst(ship.x, ship.y, C.shot, 18);
+    if (navigator.vibrate) navigator.vibrate(40);
+    if (ship.hp <= 0) {
+      // out of hull: catch fire and spin out
+      ship.state = "burning";
+      ship.timer = 0.95;
+      ship.vx = (Math.random() - 0.5) * 80;
+      ship.vy = -20;
+      ship.spin = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3);
+      ship.hurt = 0;
+    }
+  }
+
+  function explodeShip() {
+    shake(13, 0.45);
+    burst(ship.x, ship.y, C.shot, 46);
+    burst(ship.x, ship.y, C.edge, 24);
+    rings.push({ x: ship.x, y: ship.y, r: 6, life: 0.6 });
+    for (var i = 0; i < 14; i++) puff(ship.x, ship.y, "smoke", 1.4);
+    if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+    score = 0;
+    scoreEl.textContent = 0;
+    ship.state = "dead";
+    ship.timer = 1.1;
+    ship.angle = 0;
+    ship.shield = 0;
+    ship.triple = 0;
+  }
+
+  function respawnShip() {
+    ship.state = "respawn";
+    ship.timer = 0;
+    ship.x = W * 0.5;
+    ship.fromY = H + 50;
+    ship.y = ship.fromY;
+    ship.hurt = 2.4; // blinks, and can't be hit, while it settles in
+    setHull(HULL);
+  }
+
+  function puff(x, y, kind, power) {
+    var a = Math.random() * Math.PI * 2, sp = (kind === "fire" ? 30 : 18) * (power || 1);
+    smoke.push({
+      x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 8,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (kind === "fire" ? 10 : 25),
+      life: kind === "fire" ? 0.35 : 0.9 + Math.random() * 0.5, max: 0,
+      size: kind === "fire" ? 3 + Math.random() * 3 : 4 + Math.random() * 4, kind: kind
+    });
+    smoke[smoke.length - 1].max = smoke[smoke.length - 1].life;
+  }
+
+  function updateShipLife(dt) {
+    if (ship.state === "burning") {
+      ship.x += ship.vx * dt;
+      ship.y += ship.vy * dt;
+      ship.vy += 90 * dt;
+      ship.angle += ship.spin * dt;
+      if (!calm) { puff(ship.x, ship.y, "fire", 1); puff(ship.x, ship.y, "fire", 1); puff(ship.x, ship.y, "smoke", 1); }
+      ship.timer -= dt;
+      if (ship.timer <= 0) explodeShip();
+    } else if (ship.state === "dead") {
+      ship.timer -= dt;
+      if (ship.timer <= 0) respawnShip();
+    } else if (ship.state === "respawn") {
+      ship.timer += dt;
+      var k = Math.min(1, ship.timer / 0.8);
+      var c = 1.7, e = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); // ease out with a small overshoot
+      ship.y = ship.fromY + (H - 80 - ship.fromY) * e;
+      if (k >= 1) {
+        ship.state = "alive";
+        if (pending) { var p = pending; pending = null; if (!p.open) startAttack(p); }
+      }
+    } else if (ship.hp < HULL && !calm) {
+      // a damaged ship trails smoke, and fire on its last hit
+      smokeTimer -= dt;
+      if (smokeTimer <= 0) {
+        smokeTimer = ship.hp === 1 ? 0.04 : 0.09;
+        puff(ship.x + 8, ship.y + 6, "smoke", 0.6);
+        if (ship.hp === 1) puff(ship.x + 8, ship.y + 4, "fire", 0.5);
+      }
+    }
+    for (var i = smoke.length - 1; i >= 0; i--) {
+      var m = smoke[i];
+      m.x += m.vx * dt; m.y += m.vy * dt;
+      m.vx *= 0.97; m.vy *= 0.97;
+      m.life -= dt;
+      if (m.kind === "smoke") m.size += 10 * dt;
+      if (m.life <= 0) smoke.splice(i, 1);
+    }
+    for (i = rings.length - 1; i >= 0; i--) {
+      rings[i].r += 260 * dt;
+      rings[i].life -= dt;
+      if (rings[i].life <= 0) rings.splice(i, 1);
+    }
+  }
+
   // ---------- Update ----------
   function update(dt) {
     t += dt;
@@ -298,6 +410,8 @@
     muzzle = Math.max(0, muzzle - dt);
 
     if (control === "player" && performance.now() - lastInput > 3500) control = "auto";
+    updateShipLife(dt);
+    var alive = ship.state === "alive";
 
     if (attack) {
       attack.t += dt;
@@ -312,7 +426,7 @@
     }
 
     var dx = 0, dy = 0, speed = 320;
-    if (attack) { dx = 0; } else {
+    if (attack || !alive) { dx = 0; } else {
     if (keys.left) dx -= 1;
     if (keys.right) dx += 1;
     if (keys.up) dy -= 1;
@@ -337,8 +451,10 @@
       ship.y += (home - ship.y) * Math.min(1, dt * 2);
     }
     }
-    ship.x = Math.min(Math.max(ship.x, 20), W - 20);
-    ship.y = Math.min(Math.max(ship.y, H * 0.12), H - 30);
+    if (alive) {
+      ship.x = Math.min(Math.max(ship.x, 20), W - 20);
+      ship.y = Math.min(Math.max(ship.y, H * 0.12), H - 30);
+    }
     ship.shield = Math.max(0, ship.shield - dt);
     ship.triple = Math.max(0, ship.triple - dt);
     ship.hurt = Math.max(0, ship.hurt - dt);
@@ -346,7 +462,7 @@
     // Fires on its own, always
     fireTimer -= dt;
     var inPosition = attack && attack.t >= attack.dur && !attack.p.open;
-    if (fireTimer <= 0 && (!attack || inPosition)) {
+    if (fireTimer <= 0 && alive && (!attack || inPosition)) {
       fireTimer = inPosition ? 0.08 : 0.22;
       muzzle = 0.05;
       var mine = control === "player" || !!inPosition;
@@ -406,16 +522,12 @@
         }
       }
       if (r.hp <= 0) { smash(i, true); continue; }
-      if (Math.hypot(ship.x - r.x, ship.y - r.y) < r.r + ship.r * 0.75) {
+      if (alive && Math.hypot(ship.x - r.x, ship.y - r.y) < r.r + ship.r * 0.75) {
         if (ship.shield > 0) {
           smash(i, true);
-        } else if (ship.hurt <= 0) {
-          ship.hurt = 1.4;
-          shake(8, 0.3);
-          burst(ship.x, ship.y, C.shot, 18);
+        } else if (ship.hurt <= 0 && !attack) { // safe while flying to a clicked asteroid
           smash(i, false);
-          if (control === "player") addScore(-5);
-          if (navigator.vibrate) navigator.vibrate(40);
+          damageShip();
         }
       }
     }
@@ -425,7 +537,7 @@
       d.y += 70 * dt;
       d.t += dt;
       if (d.y > H + 20) { drops.splice(i, 1); continue; }
-      if (Math.hypot(ship.x - d.x, ship.y - d.y) < ship.r + 12) {
+      if (alive && Math.hypot(ship.x - d.x, ship.y - d.y) < ship.r + 12) {
         if (d.type === "triple") ship.triple = 8; else ship.shield = 6;
         burst(d.x, d.y, d.type === "triple" ? C.shot : C.shield, 12);
         drops.splice(i, 1);
@@ -518,9 +630,12 @@
 
   function drawShip() {
     var s = ship;
+    if (s.state === "dead") return;
     if (s.hurt > 0 && Math.floor(s.hurt * 10) % 2 === 0) return;
     ctx.save();
     ctx.translate(s.x, s.y);
+    if (s.angle) ctx.rotate(s.angle);
+    if (s.state === "burning") ctx.globalAlpha = 0.6 + Math.random() * 0.4;
     if (muzzle > 0) {
       ctx.fillStyle = C.shot;
       ctx.globalAlpha = muzzle / 0.05;
@@ -594,6 +709,24 @@
       ctx.stroke();
       ctx.restore();
     });
+    smoke.forEach(function (m) {
+      var f = Math.max(0, m.life / m.max);
+      ctx.globalAlpha = m.kind === "fire" ? f : f * 0.45;
+      ctx.fillStyle = m.kind === "fire" ? (f > 0.5 ? "#FFD34D" : "#FF8A3D") : C.edge;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    rings.forEach(function (rg) {
+      ctx.globalAlpha = Math.max(0, rg.life / 0.6);
+      ctx.strokeStyle = C.shot;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
     sparks.forEach(function (s) {
       ctx.globalAlpha = Math.max(0, Math.min(1, s.life * 2));
       ctx.fillStyle = s.color;
@@ -678,6 +811,7 @@
 
   function startAttack(p) {
     if (calm) { crack(p); draw(); return; }
+    if (ship.state !== "alive") { pending = p; kick(); return; }
     var tx = p.x, ty = Math.min(H - 40, p.y + p.r + 110);
     var dist = Math.hypot(tx - ship.x, ty - ship.y);
     attack = { p: p, fx: ship.x, fy: ship.y, tx: tx, ty: ty, t: 0, dur: Math.min(0.75, 0.3 + dist / 1400), after: 1.4 };
