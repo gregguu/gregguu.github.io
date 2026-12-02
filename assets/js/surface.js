@@ -21,7 +21,19 @@
   var RADIUS = 150;      // reach of the dent, px
   var PUSH = 9;          // how far dots are pushed aside at full depth, px
   var DOT = 1.25;        // dot radius, px
-  var INK = "26, 34, 53";
+
+  // Colours come from CSS so the grid follows the light/dark theme
+  var INK, ALPHA, SHADE, SHADE_ALPHA, LIGHT_ALPHA;
+  function readColours() {
+    var css = getComputedStyle(document.documentElement);
+    var get = function (name, fallback) { return css.getPropertyValue(name).trim() || fallback; };
+    INK = get("--surface-dot", "26, 34, 53");
+    ALPHA = parseFloat(get("--surface-dot-alpha", "0.16"));
+    SHADE = get("--surface-shade", INK);
+    SHADE_ALPHA = parseFloat(get("--surface-shade-alpha", "0.045"));
+    LIGHT_ALPHA = parseFloat(get("--surface-light-alpha", "0.22"));
+  }
+  readColours();
 
   var w = 0, h = 0, dpr = 1;
   var target = { x: -9999, y: -9999 };
@@ -75,14 +87,14 @@
     if (d > 0.01) {
       var off = RADIUS * 0.14;
       var shade = ctx.createRadialGradient(cx - off, cy - off, 0, cx - off, cy - off, RADIUS);
-      shade.addColorStop(0, "rgba(" + INK + "," + (0.045 * d) + ")");
-      shade.addColorStop(1, "rgba(" + INK + ",0)");
+      shade.addColorStop(0, "rgba(" + SHADE + "," + (SHADE_ALPHA * d) + ")");
+      shade.addColorStop(1, "rgba(" + SHADE + ",0)");
       ctx.fillStyle = shade;
       ctx.fillRect(cx - RADIUS * 1.2, cy - RADIUS * 1.2, RADIUS * 2.4, RADIUS * 2.4);
 
       var lite = ctx.createRadialGradient(cx + off, cy + off, RADIUS * 0.55, cx + off, cy + off, RADIUS * 1.05);
       lite.addColorStop(0, "rgba(255,255,255,0)");
-      lite.addColorStop(0.5, "rgba(255,255,255," + (0.22 * d) + ")");
+      lite.addColorStop(0.5, "rgba(255,255,255," + (LIGHT_ALPHA * d) + ")");
       lite.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = lite;
       ctx.fillRect(cx - RADIUS * 1.3, cy - RADIUS * 1.3, RADIUS * 2.6, RADIUS * 2.6);
@@ -93,7 +105,7 @@
     var r2 = RADIUS * RADIUS;
 
     // Untouched dots go in one batch
-    ctx.fillStyle = "rgba(" + INK + ",0.16)";
+    ctx.fillStyle = "rgba(" + INK + "," + ALPHA + ")";
     ctx.beginPath();
     var near = [];
     for (var y = oy + GAP / 2; y < h + GAP; y += GAP) {
@@ -123,8 +135,8 @@
       var y2 = py + ny * PUSH * k;
       var size = DOT * (1 - 0.32 * Math.min(k, 1.4));
       var wall = Math.max(0, -(nx + ny) * 0.7071);  // facing the light source
-      var alpha = 0.16 + 0.22 * k * (0.4 + wall);
-      ctx.fillStyle = "rgba(" + INK + "," + Math.min(alpha, 0.6).toFixed(3) + ")";
+      var alpha = ALPHA * (1 + 1.375 * k * (0.4 + wall));
+      ctx.fillStyle = "rgba(" + INK + "," + Math.min(alpha, ALPHA * 3.75).toFixed(3) + ")";
       ctx.beginPath();
       ctx.arc(x2, y2, size, 0, Math.PI * 2);
       ctx.fill();
@@ -156,6 +168,7 @@
     window.addEventListener("pointerup", function () { pressed = false; request(); }, { passive: true });
   }
 
+  document.addEventListener("themechange", function () { readColours(); request(); });
   window.addEventListener("scroll", request, { passive: true });
   window.addEventListener("resize", resize);
   resize();

@@ -1,12 +1,19 @@
 <header class="site-header">
   <div class="wrap site-header__inner">
     <a class="wordmark" href="{{ '/' | relative_url }}">{{ site.data.profile.name }}</a>
-    <nav class="site-nav" aria-label="Main">
-      <ul>
-        <li><a href="{{ '/#projects' | relative_url }}"{% if page.collection == 'projects' %} aria-current="true"{% endif %}>Projects</a></li>
-        <li><a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a></li>
-        <li><a href="#contact">Contact</a></li>
-      </ul>
-    </nav>
+    <div class="site-header__end">
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="{{ '/#projects' | relative_url }}"{% if page.collection == 'projects' %} aria-current="true"{% endif %}>Projects</a></li>
+          <li><a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ul>
+      </nav>
+      <button class="theme-toggle" type="button" aria-pressed="false" hidden>
+        <span class="visually-hidden">Dark mode</span>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.25" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.25M12 19.25v2.25M2.5 12h2.25M19.25 12h2.25M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
   </div>
 </header>

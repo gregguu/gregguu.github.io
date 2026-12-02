@@ -26,6 +26,26 @@
   --space: #131B33;
   --amber: #F2A33A;
 
+  /* Colours that change with the theme */
+  --header-bg: rgba(238, 241, 245, 0.86);
+  --band-bg: rgba(226, 231, 239, 0.72);
+  --footer-bg: #1A2235;
+  --primary: #2747C9;
+  --primary-hover: #1A3299;
+  --primary-edge: #13246E;
+  --primary-hover-edge: #0E1B54;
+  --btn-edge: var(--ink);
+  --btn-hover-edge: #0A0F1C;
+  --tint: rgba(39, 71, 201, 0.08);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.10 0 0 0 0 0.13 0 0 0 0 0.21 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Read by surface.js: dot colour, its opacity, the dent's shadow and highlight */
+  --surface-dot: 26, 34, 53;
+  --surface-dot-alpha: 0.16;
+  --surface-shade: 26, 34, 53;
+  --surface-shade-alpha: 0.045;
+  --surface-light-alpha: 0.22;
+  color-scheme: light;
+
   --font-head: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
   --font-body: "Plain Zero", "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
 
@@ -44,6 +64,35 @@
   --radius-control: 6px;
 }
 
+/* Dark theme: the head script sets data-theme before the page draws */
+:root[data-theme="dark"] {
+  --paper: #0E1424;
+  --paper-2: #182139;
+  --ink: #E4E9F2;
+  --slate: #9CA6BE;
+  --rule: #2B3653;
+  --signal: #93A8FF;
+  --signal-deep: #B9C6FF;
+
+  --header-bg: rgba(14, 20, 36, 0.84);
+  --band-bg: rgba(24, 33, 57, 0.6);
+  --footer-bg: #080C18;
+  --primary: #3B5BDB;
+  --primary-hover: #4A68E6;
+  --primary-edge: #1A2C80;
+  --primary-hover-edge: #1E3392;
+  --btn-edge: #4A5778;
+  --btn-hover-edge: #8E99B3;
+  --tint: rgba(147, 168, 255, 0.12);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.85 0 0 0 0 0.89 0 0 0 0 1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --surface-dot: 200, 212, 240;
+  --surface-dot-alpha: 0.11;
+  --surface-shade: 0, 0, 0;
+  --surface-shade-alpha: 0.3;
+  --surface-light-alpha: 0.05;
+  color-scheme: dark;
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
@@ -56,7 +105,7 @@ html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   background-color: var(--paper);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.10 0 0 0 0 0.13 0 0 0 0 0.21 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: var(--grain);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: var(--step-0);
@@ -136,7 +185,7 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   top: 0;
   z-index: 20;
   border-bottom: 1px solid var(--rule);
-  background: rgba(238, 241, 245, 0.86);
+  background: var(--header-bg);
   -webkit-backdrop-filter: saturate(140%) blur(10px);
   backdrop-filter: saturate(140%) blur(10px);
 }
@@ -175,6 +224,30 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
 }
 .site-nav a:hover { border-bottom-color: var(--rule); color: var(--ink); }
 .site-nav a[aria-current] { border-bottom-color: var(--signal); }
+.site-header__end { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2rem); }
+
+/* Light/dark switch: a small key that presses down like the buttons */
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius-control);
+  box-shadow: 0 2px 0 var(--rule);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.07s ease-out, transform 0.07s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+.theme-toggle:hover { border-color: var(--ink); box-shadow: 0 2px 0 var(--ink); }
+.theme-toggle:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
+.theme-toggle svg { width: 1.15rem; height: 1.15rem; }
+.theme-toggle .icon-sun { display: none; }
+[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
 
 /* ---------- Buttons and link rows ---------- */
 
@@ -192,7 +265,7 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   color: var(--ink);
   text-decoration: none;
   cursor: pointer;
-  --edge: var(--ink);
+  --edge: var(--btn-edge);
   box-shadow: 0 3px 0 var(--edge);
   transform: translateY(0);
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease,
@@ -200,10 +273,10 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
-.btn:hover { background: var(--ink); color: var(--paper); --edge: #0A0F1C; }
+.btn:hover { background: var(--ink); color: var(--paper); --edge: var(--btn-hover-edge); }
 .btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--edge); }
-.btn--primary { background: var(--signal); border-color: var(--signal); color: #fff; --edge: #13246E; }
-.btn--primary:hover { background: var(--signal-deep); border-color: var(--signal-deep); color: #fff; --edge: #0E1B54; }
+.btn--primary { background: var(--primary); border-color: var(--primary); color: #fff; --edge: var(--primary-edge); }
+.btn--primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; --edge: var(--primary-hover-edge); }
 .btn--amber { background: var(--amber); border-color: var(--amber); color: var(--space); --edge: #A8620F; }
 .btn--amber:hover { background: #FFB955; border-color: #FFB955; color: var(--space); }
 .btn--amber:focus-visible { outline-color: var(--amber); }
@@ -253,6 +326,10 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   overflow: hidden;
   box-shadow: 0 0 0 1px #0A1022, inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 24px 48px -28px rgba(19, 27, 51, 0.65);
+}
+[data-theme="dark"] .arcade__screen {
+  box-shadow: 0 0 0 1px var(--rule), inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 24px 48px -28px rgba(0, 0, 0, 0.8);
 }
 .arcade__screen::after {
   content: "";
@@ -321,7 +398,7 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 .arcade__sound:hover { border-color: var(--ink); }
-.arcade__sound[aria-pressed="true"] { border-color: var(--signal); background: rgba(39, 71, 201, 0.08); }
+.arcade__sound[aria-pressed="true"] { border-color: var(--signal); background: var(--tint); }
 
 /* ---------- Sections ---------- */
 
@@ -358,7 +435,7 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
 
 /* Business band */
 .band {
-  background: rgba(226, 231, 239, 0.72);
+  background: var(--band-bg);
   border-block: 1px solid var(--rule);
 }
 .business {
@@ -502,9 +579,10 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
 /* ---------- Footer ---------- */
 
 .site-footer {
-  background: var(--ink);
+  background: var(--footer-bg);
   color: #D5DBE7;
 }
+[data-theme="dark"] .site-footer { border-top: 1px solid var(--rule); }
 .site-footer__inner { padding-block: 3.5rem 2.5rem; }
 .site-footer h2 { color: #fff; font-size: var(--step-3); }
 .site-footer p { max-width: 34em; }
@@ -554,6 +632,8 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   .site-header__inner { min-height: 3.5rem; }
   .wordmark { font-size: 1rem; }
   .site-nav ul { gap: 0.9rem; }
+  .site-header__end { gap: 0.9rem; }
+  .theme-toggle { width: 2rem; height: 2rem; }
   .site-nav a { font-size: 0.95rem; }
   .arcade__title { font-size: 1.75rem; }
   .arcade__msg { font-size: 0.95rem; margin-bottom: 0.75rem; }
