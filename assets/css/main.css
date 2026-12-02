@@ -119,7 +119,12 @@ html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   .tt__stars i { animation: none !important; }
 }
 
+/* Footer sits at the very bottom, even on short pages */
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
   margin: 0;
   background-color: var(--paper);
   background-image: var(--grain);
@@ -909,7 +914,8 @@ kbd {
 
 /* ---------- Footer ---------- */
 
-.site-footer { border-top: 1px solid var(--rule); }
+main { flex: 1 0 auto; }
+.site-footer { flex-shrink: 0; border-top: 1px solid var(--rule); }
 .site-footer__inner { padding-block: 1.25rem 1.5rem; }
 .colophon { margin: 0; font-size: var(--step--1); color: var(--slate); }
 .colophon a { color: var(--slate); }
