@@ -2,6 +2,7 @@
 title: FalpyBird
 order: 5
 context: Team assignment at John Abbott College
+tagline: Android game, team of three
 summary: >-
   A Flappy Bird style Android game with accounts, a leaderboard and unlockable
   birds, built with Kotlin and Jetpack Compose.

@@ -1,0 +1,569 @@
+/*
+ * The home page playfield. No box and no Play button: a ship flies over the
+ * page and fires on its own, and its shots fly right off the top of the screen.
+ *
+ * Move the mouse over the field (or press WASD) and the ship follows you.
+ * Leave it alone for a few seconds and it goes back to flying itself.
+ *
+ * The projects are big asteroids. The links on top of them work right away;
+ * shooting one cracks it open and shows the project's cover, just for fun.
+ */
+(function () {
+  "use strict";
+
+  var field = document.querySelector("[data-field]");
+  if (!field) return;
+
+  var canvas = field.querySelector(".field__canvas");
+  var ctx = canvas.getContext("2d");
+  var scoreEl = field.querySelector("[data-score]");
+  var bestEl = field.querySelector("[data-best]");
+  var hint = field.querySelector("[data-hint]");
+  var rockEls = Array.prototype.slice.call(field.querySelectorAll("[data-rock]"));
+
+  var mq = function (q) { return window.matchMedia && window.matchMedia(q).matches; };
+  var calm = mq("(prefers-reduced-motion: reduce)");
+
+  var BEST_KEY = "gg-field-best";
+  var OPEN_KEY = "gg-field-open";
+
+  var W = 0, H = 0, dpr = 1;
+  var C = {};
+  var ship, bullets = [], rocks = [], drops = [], sparks = [], chunks = [], projects = [];
+  var control = "auto", lastInput = 0, keys = {};
+  var pointer = { inside: false, x: 0, y: 0 };
+  var score = 0, best = 0, t = 0;
+  var fireTimer = 0, spawnTimer = 1, shakeTime = 0, shakeMag = 0, muzzle = 0;
+  var raf = 0, last = 0, visible = true, hintFaded = false;
+
+  try { best = parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { best = 0; }
+  bestEl.textContent = best;
+
+  function readColours() {
+    var css = getComputedStyle(document.documentElement);
+    var get = function (n) { return css.getPropertyValue(n).trim(); };
+    C = {
+      ship: get("--game-ship"), shade: get("--game-ship-shade"), cockpit: get("--game-cockpit"),
+      shot: get("--game-shot"), rock: get("--game-rock"), edge: get("--game-rock-edge"),
+      crack: get("--game-crack"), shield: get("--game-shield")
+    };
+  }
+
+  // A rock outline: a ring of points at slightly random distances
+  function outline(n, rand) {
+    var pts = [];
+    for (var i = 0; i < n; i++) pts.push(0.74 + rand() * 0.3);
+    return pts;
+  }
+
+  // Same shapes every visit for the big rocks, so the page looks the same
+  function seeded(seed) {
+    return function () {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+  }
+
+  function openedList() {
+    try { return JSON.parse(sessionStorage.getItem(OPEN_KEY)) || []; } catch (e) { return []; }
+  }
+
+  function setupProjects() {
+    var opened = openedList();
+    projects = rockEls.map(function (el, i) {
+      var rand = seeded(97 + i * 131);
+      var cracks = [];
+      for (var k = 0; k < 6; k++) {
+        var a = (k / 6) * Math.PI * 2 + rand() * 0.8;
+        var line = [[0, 0]];
+        var d = 0;
+        while (d < 0.85) {
+          d += 0.2 + rand() * 0.2;
+          a += (rand() - 0.5) * 0.7;
+          line.push([Math.cos(a) * d, Math.sin(a) * d]);
+        }
+        cracks.push(line);
+      }
+      var p = {
+        el: el, key: el.getAttribute("data-rock"),
+        x: 0, y: 0, r: 0, hp: 6, maxHp: 6, flash: 0, jitter: 0,
+        rot: rand() * Math.PI * 2, spin: (rand() - 0.5) * 0.12, bob: rand() * Math.PI * 2,
+        points: outline(13, rand), cracks: cracks, open: false
+      };
+      if (opened.indexOf(p.key) !== -1) { p.open = true; el.classList.add("is-open"); }
+      return p;
+    });
+  }
+
+  function layout() {
+    var rect = field.getBoundingClientRect();
+    W = rect.width;
+    H = rect.height;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    projects.forEach(function (p) {
+      var r = p.el.getBoundingClientRect();
+      p.x = r.left - rect.left + r.width / 2;
+      p.y = r.top - rect.top + r.height / 2;
+      p.r = r.width * 0.42;
+    });
+    if (!ship) {
+      ship = { x: W * 0.5, y: H - 80, r: 13, shield: 0, triple: 0, hurt: 0 };
+    }
+    ship.x = Math.min(Math.max(ship.x, 20), W - 20);
+    ship.y = Math.min(Math.max(ship.y, H * 0.12), H - 30);
+    draw();
+  }
+
+  // ---------- Feedback ----------
+  function shake(mag, time) {
+    if (calm) return;
+    if (mag >= shakeMag || shakeTime <= 0) { shakeMag = mag; shakeTime = time; }
+  }
+
+  function burst(x, y, color, count) {
+    for (var i = 0; i < count; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var s = 40 + Math.random() * 170;
+      sparks.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.4, color: color });
+    }
+  }
+
+  function addScore(n) {
+    score = Math.max(0, score + n);
+    scoreEl.textContent = score;
+    scoreEl.classList.remove("is-bumped");
+    void scoreEl.offsetWidth;
+    scoreEl.classList.add("is-bumped");
+    if (score > best) {
+      best = score;
+      bestEl.textContent = best;
+      try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* storage unavailable */ }
+    }
+  }
+
+  // ---------- Small rocks ----------
+  function spawnRock() {
+    var r = Math.random() < 0.3 ? 24 + Math.random() * 6 : 11 + Math.random() * 8;
+    rocks.push({
+      x: r + Math.random() * (W - r * 2), y: -r - 4, r: r,
+      vx: (Math.random() - 0.5) * 40, vy: 45 + Math.random() * 55,
+      hp: r > 22 ? 3 : r > 15 ? 2 : 1, rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 1.6,
+      points: outline(10, Math.random), flash: 0
+    });
+  }
+
+  function smash(i, scored) {
+    var r = rocks[i];
+    rocks.splice(i, 1);
+    burst(r.x, r.y, C.edge, Math.round(r.r / 2));
+    if (r.r > 22) {
+      shake(3, 0.12);
+      rocks.push({ x: r.x - 6, y: r.y, r: r.r * 0.55, vx: -60, vy: r.vy, hp: 1, rot: 0, spin: 1.2, points: outline(9, Math.random), flash: 0 });
+      rocks.push({ x: r.x + 6, y: r.y, r: r.r * 0.55, vx: 60, vy: r.vy, hp: 1, rot: 0, spin: -1.2, points: outline(9, Math.random), flash: 0 });
+    }
+    if (scored) addScore(r.r > 22 ? 3 : r.r > 15 ? 2 : 1);
+    if (scored && Math.random() < (r.r > 22 ? 0.3 : 0.06)) {
+      drops.push({ x: r.x, y: r.y, t: 0, type: Math.random() < 0.6 ? "triple" : "shield" });
+    }
+  }
+
+  // ---------- Project rocks ----------
+  function crack(p) {
+    p.open = true;
+    p.el.classList.add("is-open");
+    shake(7, 0.25);
+    addScore(10);
+    burst(p.x, p.y, C.shot, 26);
+    for (var i = 0; i < 9; i++) {
+      var a = (i / 9) * Math.PI * 2 + Math.random() * 0.4;
+      var s = 90 + Math.random() * 120;
+      chunks.push({
+        x: p.x + Math.cos(a) * p.r * 0.4, y: p.y + Math.sin(a) * p.r * 0.4,
+        vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: p.r * (0.22 + Math.random() * 0.14),
+        rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 6, life: 0.9, points: outline(7, Math.random)
+      });
+    }
+    var list = openedList();
+    if (list.indexOf(p.key) === -1) list.push(p.key);
+    try { sessionStorage.setItem(OPEN_KEY, JSON.stringify(list)); } catch (e) { /* storage unavailable */ }
+  }
+
+  // ---------- Autopilot ----------
+  function autopilotTarget() {
+    var best = null, bestScore = Infinity;
+    for (var i = 0; i < rocks.length; i++) {
+      var r = rocks[i];
+      if (r.y < 0 || r.y > ship.y - 40) continue;
+      var s = Math.abs(r.x - ship.x) + (ship.y - r.y) * 0.4;
+      if (s < bestScore) { bestScore = s; best = r; }
+    }
+    for (i = 0; i < drops.length; i++) {
+      if (drops[i].y > H * 0.4) return drops[i].x;
+    }
+    return best ? best.x : W * 0.5 + Math.sin(t * 0.6) * W * 0.3;
+  }
+
+  // ---------- Update ----------
+  function update(dt) {
+    t += dt;
+    shakeTime = Math.max(0, shakeTime - dt);
+    muzzle = Math.max(0, muzzle - dt);
+
+    if (control === "player" && performance.now() - lastInput > 3500) control = "auto";
+
+    var dx = 0, dy = 0, speed = 320;
+    if (keys.left) dx -= 1;
+    if (keys.right) dx += 1;
+    if (keys.up) dy -= 1;
+    if (keys.down) dy += 1;
+    if (control === "player" && (dx || dy)) {
+      var len = Math.hypot(dx, dy);
+      ship.x += (dx / len) * speed * dt;
+      ship.y += (dy / len) * speed * dt;
+    } else if (control === "player" && pointer.inside) {
+      var tx = pointer.x - ship.x, ty = pointer.y + 34 - ship.y;
+      var dist = Math.hypot(tx, ty);
+      if (dist > 1) {
+        var step = Math.min(dist, 620 * dt);
+        ship.x += (tx / dist) * step;
+        ship.y += (ty / dist) * step;
+      }
+    } else {
+      var goal = autopilotTarget();
+      var mx = goal - ship.x;
+      ship.x += Math.max(-220 * dt, Math.min(220 * dt, mx));
+      var home = H - 80 + Math.sin(t * 1.4) * 6;
+      ship.y += (home - ship.y) * Math.min(1, dt * 2);
+    }
+    ship.x = Math.min(Math.max(ship.x, 20), W - 20);
+    ship.y = Math.min(Math.max(ship.y, H * 0.12), H - 30);
+    ship.shield = Math.max(0, ship.shield - dt);
+    ship.triple = Math.max(0, ship.triple - dt);
+    ship.hurt = Math.max(0, ship.hurt - dt);
+
+    // Fires on its own, always
+    fireTimer -= dt;
+    if (fireTimer <= 0) {
+      fireTimer = 0.22;
+      muzzle = 0.05;
+      var mine = control === "player";
+      bullets.push({ x: ship.x, y: ship.y - 16, vx: 0, vy: -560, mine: mine });
+      if (ship.triple > 0) {
+        bullets.push({ x: ship.x - 6, y: ship.y - 12, vx: -120, vy: -540, mine: mine });
+        bullets.push({ x: ship.x + 6, y: ship.y - 12, vx: 120, vy: -540, mine: mine });
+      }
+    }
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      if (rocks.length < 9) spawnRock();
+      spawnTimer = 0.9 + Math.random() * 0.8;
+    }
+
+    var i, j, b, r, p;
+    // Shots keep going until they leave the top of the screen
+    for (i = bullets.length - 1; i >= 0; i--) {
+      b = bullets[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (b.y < -30 || b.x < -30 || b.x > W + 30) { bullets.splice(i, 1); continue; }
+      // Only your shots crack the projects; the autopilot's fly past them
+      if (b.mine) {
+        for (j = 0; j < projects.length; j++) {
+          p = projects[j];
+          if (p.open) continue;
+          if (Math.hypot(b.x - p.x, b.y - p.y) < p.r) {
+            bullets.splice(i, 1);
+            p.hp -= 1;
+            p.flash = 0.08;
+            p.jitter = 0.12;
+            burst(b.x, b.y, C.edge, 4);
+            if (p.hp <= 0) crack(p);
+            break;
+          }
+        }
+      }
+    }
+
+    for (i = rocks.length - 1; i >= 0; i--) {
+      r = rocks[i];
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+      r.rot += r.spin * dt;
+      r.flash = Math.max(0, r.flash - dt);
+      if (r.x < r.r || r.x > W - r.r) r.vx *= -1;
+      if (r.y > H + r.r + 10) { rocks.splice(i, 1); continue; }
+      for (j = bullets.length - 1; j >= 0; j--) {
+        b = bullets[j];
+        if (Math.hypot(b.x - r.x, b.y - r.y) < r.r) {
+          bullets.splice(j, 1);
+          r.hp -= 1;
+          r.flash = 0.08;
+          if (r.hp <= 0) break;
+        }
+      }
+      if (r.hp <= 0) { smash(i, true); continue; }
+      if (Math.hypot(ship.x - r.x, ship.y - r.y) < r.r + ship.r * 0.75) {
+        if (ship.shield > 0) {
+          smash(i, true);
+        } else if (ship.hurt <= 0) {
+          ship.hurt = 1.4;
+          shake(8, 0.3);
+          burst(ship.x, ship.y, C.shot, 18);
+          smash(i, false);
+          if (control === "player") addScore(-5);
+          if (navigator.vibrate) navigator.vibrate(40);
+        }
+      }
+    }
+
+    for (i = drops.length - 1; i >= 0; i--) {
+      var d = drops[i];
+      d.y += 70 * dt;
+      d.t += dt;
+      if (d.y > H + 20) { drops.splice(i, 1); continue; }
+      if (Math.hypot(ship.x - d.x, ship.y - d.y) < ship.r + 12) {
+        if (d.type === "triple") ship.triple = 8; else ship.shield = 6;
+        burst(d.x, d.y, d.type === "triple" ? C.shot : C.shield, 12);
+        drops.splice(i, 1);
+      }
+    }
+
+    projects.forEach(function (p) {
+      p.rot += p.spin * dt;
+      p.flash = Math.max(0, p.flash - dt);
+      p.jitter = Math.max(0, p.jitter - dt);
+    });
+
+    for (i = sparks.length - 1; i >= 0; i--) {
+      var s = sparks[i];
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      s.vx *= 0.96; s.vy *= 0.96;
+      s.life -= dt;
+      if (s.life <= 0) sparks.splice(i, 1);
+    }
+    for (i = chunks.length - 1; i >= 0; i--) {
+      var c = chunks[i];
+      c.x += c.vx * dt; c.y += c.vy * dt;
+      c.vx *= 0.97; c.vy = c.vy * 0.97 + 120 * dt;
+      c.rot += c.spin * dt;
+      c.life -= dt;
+      if (c.life <= 0) chunks.splice(i, 1);
+    }
+  }
+
+  // ---------- Drawing ----------
+  function polygon(x, y, r, rot, points) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    for (var i = 0; i < points.length; i++) {
+      var a = (i / points.length) * Math.PI * 2;
+      var rr = r * points[i];
+      if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+  }
+
+  function drawProject(p) {
+    if (p.open) return;
+    var jx = p.jitter > 0 ? (Math.random() - 0.5) * 4 : 0;
+    var jy = p.jitter > 0 ? (Math.random() - 0.5) * 4 : 0;
+    var y = p.y + (calm ? 0 : Math.sin(t * 0.9 + p.bob) * 3);
+    polygon(p.x + jx, y + jy, p.r, p.rot, p.points);
+    ctx.fillStyle = p.flash > 0 ? C.edge : C.rock;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = C.edge;
+    ctx.stroke();
+    // a couple of craters
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.arc(-p.r * 0.3, -p.r * 0.2, p.r * 0.16, 0, Math.PI * 2);
+    ctx.moveTo(p.r * 0.28 + p.r * 0.11, p.r * 0.25);
+    ctx.arc(p.r * 0.28, p.r * 0.25, p.r * 0.11, 0, Math.PI * 2);
+    ctx.moveTo(p.r * 0.05 + p.r * 0.07, -p.r * 0.5);
+    ctx.arc(p.r * 0.05, -p.r * 0.5, p.r * 0.07, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    // cracks spread as it takes hits
+    var n = Math.round((1 - p.hp / p.maxHp) * p.cracks.length);
+    ctx.strokeStyle = C.crack;
+    ctx.lineWidth = 2;
+    for (var k = 0; k < n; k++) {
+      var line = p.cracks[k];
+      ctx.beginPath();
+      for (var m = 0; m < line.length; m++) {
+        var px = line[m][0] * p.r, py = line[m][1] * p.r;
+        if (m === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawShip() {
+    var s = ship;
+    if (s.hurt > 0 && Math.floor(s.hurt * 10) % 2 === 0) return;
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    if (muzzle > 0) {
+      ctx.fillStyle = C.shot;
+      ctx.globalAlpha = muzzle / 0.05;
+      ctx.beginPath(); ctx.arc(0, -20, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    var flicker = calm ? 1 : 0.75 + Math.random() * 0.5;
+    ctx.fillStyle = C.shot;
+    ctx.beginPath(); ctx.moveTo(-5, 12); ctx.lineTo(0, 12 + 12 * flicker); ctx.lineTo(5, 12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = C.shade;
+    ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(16, 10); ctx.lineTo(16, 14); ctx.lineTo(0, 9); ctx.lineTo(-16, 14); ctx.lineTo(-16, 10); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = C.ship;
+    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(6, -2); ctx.lineTo(6, 13); ctx.lineTo(-6, 13); ctx.lineTo(-6, -2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = C.cockpit;
+    ctx.beginPath(); ctx.ellipse(0, -4, 2.6, 5, 0, 0, Math.PI * 2); ctx.fill();
+    if (s.shield > 0) {
+      ctx.strokeStyle = C.shield;
+      ctx.globalAlpha = s.shield < 1.5 && Math.floor(s.shield * 8) % 2 === 0 ? 0.3 : 0.85;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  function drawDrop(d) {
+    var color = d.type === "triple" ? C.shot : C.shield;
+    var pulse = calm ? 1 : 1 + Math.sin(d.t * 6) * 0.12;
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 9 * pulse, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = color;
+    if (d.type === "triple") {
+      ctx.fillRect(-4.5, -3, 2, 6); ctx.fillRect(-1, -4, 2, 8); ctx.fillRect(2.5, -3, 2, 6);
+    } else {
+      ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    if (shakeTime > 0) {
+      var m = shakeMag * (shakeTime > 0.1 ? 1 : shakeTime / 0.1);
+      ctx.translate((Math.random() * 2 - 1) * m, (Math.random() * 2 - 1) * m);
+    }
+    drops.forEach(drawDrop);
+    rocks.forEach(function (r) {
+      polygon(r.x, r.y, r.r, r.rot, r.points);
+      ctx.fillStyle = r.flash > 0 ? C.edge : C.rock;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = C.edge;
+      ctx.stroke();
+      ctx.restore();
+    });
+    // shots go behind the project rocks, so the autopilot's look like they fly past
+    ctx.fillStyle = C.shot;
+    bullets.forEach(function (b) { ctx.fillRect(b.x - 1.5, b.y - 7, 3, 11); });
+    projects.forEach(drawProject);
+    chunks.forEach(function (c) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, c.life * 1.5));
+      polygon(c.x, c.y, c.r, c.rot, c.points);
+      ctx.fillStyle = C.rock;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = C.edge;
+      ctx.stroke();
+      ctx.restore();
+    });
+    sparks.forEach(function (s) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, s.life * 2));
+      ctx.fillStyle = s.color;
+      ctx.fillRect(s.x - 1.5, s.y - 1.5, 3, 3);
+    });
+    ctx.globalAlpha = 1;
+    drawShip();
+  }
+
+  // ---------- Loop ----------
+  function frame(now) {
+    raf = 0;
+    var dt = Math.min((now - last) / 1000 || 0, 0.05);
+    last = now;
+    update(dt);
+    draw();
+    if (running()) raf = requestAnimationFrame(frame);
+  }
+  function running() { return !calm && visible && !document.hidden; }
+  function kick() {
+    if (!raf && running()) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  }
+
+  // ---------- Input ----------
+  function takeOver() {
+    control = "player";
+    lastInput = performance.now();
+    if (!hintFaded && hint) {
+      hintFaded = true;
+      setTimeout(function () { hint.classList.add("is-faded"); }, 2500);
+    }
+  }
+
+  field.addEventListener("pointermove", function (e) {
+    if (e.pointerType !== "mouse") return;
+    var rect = field.getBoundingClientRect();
+    pointer.inside = true;
+    pointer.x = e.clientX - rect.left;
+    pointer.y = e.clientY - rect.top;
+    takeOver();
+  });
+  field.addEventListener("pointerleave", function () { pointer.inside = false; });
+
+  var KEYMAP = { a: "left", A: "left", d: "right", D: "right", w: "up", W: "up", s: "down", S: "down" };
+  function typing(el) {
+    return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+  }
+  window.addEventListener("keydown", function (e) {
+    var k = KEYMAP[e.key];
+    if (!k || !visible || typing(document.activeElement) || e.ctrlKey || e.metaKey || e.altKey) return;
+    keys[k] = true;
+    takeOver();
+  });
+  window.addEventListener("keyup", function (e) {
+    var k = KEYMAP[e.key];
+    if (k) keys[k] = false;
+    if (k) lastInput = performance.now();
+  });
+  window.addEventListener("blur", function () { keys = {}; });
+
+  document.addEventListener("themechange", function () { readColours(); draw(); });
+  document.addEventListener("visibilitychange", kick);
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function (entries) {
+      visible = entries[0].isIntersecting;
+      kick();
+    }, { threshold: 0.05 }).observe(field);
+  }
+  var resizeTimer = 0;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(layout, 100);
+  });
+  // coming back with the browser's Back button: show cracked rocks as they were
+  window.addEventListener("pageshow", function (e) { if (e.persisted) { layout(); kick(); } });
+
+  // ---------- Start ----------
+  readColours();
+  setupProjects();
+  layout();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+  kick();
+})();

@@ -2,6 +2,7 @@
 title: IntegratedRpgSystem
 order: 3
 context: Personal project for my Minecraft RPG network
+tagline: The proxy behind my RPG network
 summary: >-
   The plugin that runs my multi-server RPG network. The repo is the proxy side:
   queues, sending players back to their floor, parties, and minigame servers

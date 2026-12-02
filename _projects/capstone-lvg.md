@@ -2,6 +2,7 @@
 title: Portable hydroponics box
 order: 4
 context: Capstone project at John Abbott College
+tagline: IoT box. I built the lock
 summary: >-
   A hydroponics box that waters its plants, tracks where it is and locks
   itself. A phone app shows it all live and sends commands through Azure.

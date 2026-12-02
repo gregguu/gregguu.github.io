@@ -2,6 +2,7 @@
 title: Space Raider XD
 order: 1
 context: Final project for Game Programming at John Abbott College
+tagline: Browser boss fighter
 summary: >-
   A top-down boss fighter that runs in the browser. You dodge a mech's lasers
   and homing missiles while shooting asteroids for power-ups.

@@ -2,6 +2,7 @@
 title: Guilds
 order: 2
 context: Personal project for my Minecraft RPG network
+tagline: Guild wars for Minecraft
 summary: >-
   A guild plugin for Minecraft servers: ranks, a shared bank, levels, bases,
   alliances and guild wars. It runs on one server or stays in sync across a
