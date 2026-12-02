@@ -63,6 +63,16 @@ body {
 
 img { max-width: 100%; height: auto; display: block; }
 
+/* Dot-grid surface drawn by assets/js/surface.js, behind all content */
+.surface {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
 h1, h2, h3 {
   font-family: var(--font-head);
   font-weight: 600;
@@ -345,7 +355,7 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
 
 /* Business band */
 .band {
-  background: var(--paper-2);
+  background: rgba(226, 231, 239, 0.72);
   border-block: 1px solid var(--rule);
 }
 .business {
