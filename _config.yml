@@ -1,0 +1,48 @@
+# Site settings for gregguu.github.io
+# GitHub Pages builds this site with Jekyll on every push to main.
+
+title: Gregory Guzman
+description: >-
+  Computer Science student at John Abbott College. I build multiplayer
+  Minecraft server systems and games, and I run my own business, SystemBuddy.
+url: "https://gregguu.github.io"
+baseurl: ""
+lang: en-CA
+author: Gregory Guzman
+github_username: gregguu
+image: /assets/img/og-card.png
+
+# Each file in _projects/ becomes its own page at /projects/<file-name>/
+collections:
+  projects:
+    output: true
+    permalink: /projects/:name/
+
+defaults:
+  - scope:
+      path: ""
+      type: projects
+    values:
+      layout: project
+  - scope:
+      path: ""
+    values:
+      layout: default
+
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  syntax_highlighter_opts:
+    disable: true
+
+exclude:
+  - README.md
+  - Gemfile
+  - Gemfile.lock
+  - LICENSE
+  - vendor
+  - .github
