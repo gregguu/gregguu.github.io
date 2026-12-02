@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" role="img" aria-labelledby="t">
+  <title id="t">The reTerminal runs three subsystems: plant growth, tracking and security. Telemetry goes through Azure IoT Hub, Azure Functions and Web PubSub to the phone app, and an unlock from the app goes back to the security subsystem.</title>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#1E2847" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#7C88A8"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#F2A33A"/>
+    </marker>
+  </defs>
+  <rect width="960" height="600" fill="#131B33"/>
+  <rect width="960" height="600" fill="url(#grid)"/>
+
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#C9D2E6">
+    <!-- reTerminal with its three subsystems -->
+    <rect x="48" y="110" width="300" height="380" rx="8" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+    <text x="70" y="150" font-size="25" font-weight="600" fill="#DCE3F2">reTerminal</text>
+    <text x="70" y="178" font-size="17" fill="#9AA6C2">Python controllers</text>
+
+    <rect x="70" y="200" width="256" height="76" rx="6" fill="#2B3657" stroke="#7C88A8"/>
+    <text x="88" y="232" font-size="21" font-weight="600" fill="#DCE3F2">Plant growth</text>
+    <text x="88" y="258" font-size="16" fill="#9AA6C2">water, light, temperature</text>
+
+    <rect x="70" y="290" width="256" height="76" rx="6" fill="#2B3657" stroke="#7C88A8"/>
+    <text x="88" y="322" font-size="21" font-weight="600" fill="#DCE3F2">Tracking</text>
+    <text x="88" y="348" font-size="16" fill="#9AA6C2">GPS, movement, tilt</text>
+
+    <rect x="70" y="380" width="256" height="88" rx="6" fill="#2B3657" stroke="#F2A33A" stroke-width="2.5"/>
+    <text x="88" y="412" font-size="21" font-weight="600" fill="#DCE3F2">Security</text>
+    <rect x="236" y="394" width="74" height="24" rx="12" fill="#F2A33A"/>
+    <text x="273" y="411" font-size="14" font-weight="600" text-anchor="middle" fill="#131B33">my part</text>
+    <text x="88" y="438" font-size="16" fill="#9AA6C2">fingerprint, motion sensor,</text>
+    <text x="88" y="458" font-size="16" fill="#9AA6C2">servo lock</text>
+
+    <!-- Azure -->
+    <rect x="420" y="150" width="210" height="72" rx="8" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+    <text x="525" y="183" font-size="21" font-weight="600" text-anchor="middle" fill="#DCE3F2">Azure IoT Hub</text>
+    <text x="525" y="207" font-size="15" text-anchor="middle" fill="#9AA6C2">one device per subsystem</text>
+
+    <rect x="420" y="264" width="210" height="72" rx="8" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+    <text x="525" y="297" font-size="21" font-weight="600" text-anchor="middle" fill="#DCE3F2">Azure Functions</text>
+    <text x="525" y="321" font-size="15" text-anchor="middle" fill="#9AA6C2">telemetry and commands</text>
+
+    <rect x="420" y="378" width="210" height="72" rx="8" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+    <text x="525" y="411" font-size="21" font-weight="600" text-anchor="middle" fill="#DCE3F2">Web PubSub</text>
+    <text x="525" y="435" font-size="15" text-anchor="middle" fill="#9AA6C2">live updates</text>
+
+    <!-- Telemetry path -->
+    <path d="M348 180H412" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="352" y="168" font-size="14" fill="#9AA6C2">telemetry</text>
+    <path d="M490 222V256" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M490 336V370" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M630 414H704" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <!-- Unlock path back to the lock -->
+    <path d="M712 300H638" fill="none" stroke="#F2A33A" stroke-width="2" stroke-dasharray="8 6" marker-end="url(#arrow-amber)"/>
+    <text x="646" y="288" font-size="15" fill="#F2A33A">unlock</text>
+    <path d="M560 264V230" fill="none" stroke="#F2A33A" stroke-width="2" stroke-dasharray="8 6" marker-end="url(#arrow-amber)"/>
+    <path d="M420 206C384 206 384 424 336 424" fill="none" stroke="#F2A33A" stroke-width="2" stroke-dasharray="8 6" marker-end="url(#arrow-amber)"/>
+    <text x="48" y="540" font-size="17" fill="#F2A33A">A tap in the app reaches the lock as a direct method</text>
+
+    <!-- Phone app -->
+    <rect x="712" y="96" width="192" height="408" rx="26" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+    <rect x="726" y="128" width="164" height="344" rx="8" fill="#2B3657"/>
+    <text x="808" y="162" font-size="19" font-weight="600" text-anchor="middle" fill="#DCE3F2">Security</text>
+    <text x="740" y="200" font-size="16" fill="#9AA6C2">Door</text>
+    <rect x="800" y="182" width="76" height="26" rx="13" fill="#5FBF77"/>
+    <text x="838" y="200" font-size="15" font-weight="600" text-anchor="middle" fill="#131B33">Locked</text>
+    <rect x="740" y="222" width="136" height="34" rx="6" fill="#F2A33A"/>
+    <text x="808" y="244" font-size="16" font-weight="600" text-anchor="middle" fill="#131B33">Unlock</text>
+    <text x="740" y="292" font-size="16" fill="#9AA6C2">Event log</text>
+    <rect x="740" y="304" width="136" height="28" rx="4" fill="#1B2545"/>
+    <text x="750" y="323" font-size="13" fill="#DCE3F2">Motion detected</text>
+    <rect x="740" y="338" width="136" height="28" rx="4" fill="#1B2545"/>
+    <text x="750" y="357" font-size="13" fill="#DCE3F2">Fingerprint match</text>
+    <rect x="740" y="372" width="136" height="28" rx="4" fill="#1B2545"/>
+    <text x="750" y="391" font-size="13" fill="#DCE3F2">Door locked</text>
+    <text x="808" y="536" font-size="19" text-anchor="middle" fill="#9AA6C2">Expo app</text>
+  </g>
+</svg>

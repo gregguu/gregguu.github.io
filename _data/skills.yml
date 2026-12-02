@@ -4,7 +4,10 @@
   items: [Java, C#, JavaScript, Kotlin, Python, C, C++, SQL, HTML and CSS, BASIC]
 
 - group: Backend and data
-  items: [ASP.NET Core, Entity Framework, MySQL, PostgreSQL, Redis, Firebase, REST APIs]
+  items: [ASP.NET Core, Entity Framework, FastAPI, MySQL, PostgreSQL, Redis, Firebase, REST APIs]
+
+- group: IoT and cloud
+  items: [Raspberry Pi, Azure IoT Hub, Azure Functions, Azure Web PubSub]
 
 - group: Games and servers
   items: [Paper and Spigot plugins, Velocity proxy, Pterodactyl, HTML5 Canvas, State machines]

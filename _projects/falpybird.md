@@ -1,6 +1,6 @@
 ---
 title: FalpyBird
-order: 4
+order: 5
 context: Team assignment at John Abbott College
 summary: >-
   A Flappy Bird style Android game with accounts, a leaderboard and unlockable
