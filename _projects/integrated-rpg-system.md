@@ -3,37 +3,41 @@ title: IntegratedRpgSystem
 order: 3
 context: Personal project for my Minecraft RPG network
 summary: >-
-  The core plugin behind my multi-server RPG network. It moves players between
-  servers through a priority queue and keeps their data consistent everywhere.
-role: My own project. I designed the architecture for both the proxy and server sides.
-stack: [Java, Velocity, Paper API, Redis, MySQL, Maven]
+  The plugin that runs my multi-server RPG network. The repo is the proxy side:
+  queues, sending players back to their floor, parties, and minigame servers
+  that start and stop on their own.
+role: >-
+  My own project. I ported the proxy side from Waterfall to Velocity and tested
+  it side by side against the old version.
+stack: [Java, Velocity API, Redis, Pterodactyl API]
 when: 2025 to 2026
 repo: https://github.com/gregguu/IntegratedRpgSystem
 cover: /assets/img/projects/integrated-rpg-system/cover.svg
 cover_alt: >-
-  Architecture diagram. Players connect through a proxy with a priority queue,
-  which sends them to floor servers. Redis links the servers and MySQL stores data.
-cover_caption: Players join through the proxy, wait in a priority queue and land on the right floor server.
+  Architecture diagram. Players connect through a Velocity proxy with a priority
+  queue that sends them to floor servers. Redis links the proxy and servers, and
+  the Pterodactyl panel creates minigame servers.
+cover_caption: Players join through the proxy, wait in a priority queue and land on the right floor.
 # video:
 ---
 
 ## What it is
 
-My Minecraft RPG network is laid out like floors in a tower: each server is one floor, and players climb from floor to floor. IntegratedRpgSystem is the plugin that makes those separate servers behave like one game.
+My Minecraft RPG network is laid out like floors in a tower: each server is a floor, and players move between floors, minigames and hubs. IntegratedRpgSystem is what makes those separate servers act like one game. The game servers send it requests over a plugin message channel, and the proxy decides where everyone goes.
 
-## Who it's for
+## What the proxy side does
 
-Players get one continuous RPG instead of a set of disconnected servers. For me as the server owner, it's the foundation the other plugins on the network, like Guilds, build on.
-
-## Features
-
-- **Priority queue**: when a floor is full, players wait in a queue, and priority rules decide who gets in first.
-- **Throttling**: transfers are rate-limited so a rush of players can't overload a server.
-- **Cross-server coordination**: Redis carries live messages between the proxy and every floor server.
-- **Persistent player data**: MySQL stores progress so it follows a player to any floor.
-- **Two halves**: a proxy plugin that routes players, and a server plugin on each floor.
+- **Priority queues**: regular queues for single servers and cluster queues for floors, each with its own buffer size, send rate and permission. Higher priority gets in first, and if you drop while waiting you keep your spot for 5 minutes.
+- **Back to your floor**: the proxy remembers the last server you were on and sends you back there when you join.
+- **Floor unlocks**: floors can require a permission, so players can't skip ahead.
+- **Parties and friends**: parties warp together, and friends can see who's online and where.
+- **Minigames that scale themselves**: minigame servers get created and deleted through the Pterodactyl panel API based on demand, then added to the proxy on the fly.
+- **Maintenance mode** and commands for staff: status, reload, queues, minigames and broadcasts.
 
 ## Moving from Waterfall to Velocity
 
-The network first ran on Waterfall, a proxy that's no longer maintained. I'm porting the proxy side to Velocity, its actively developed replacement.
+The network first ran on Waterfall, which isn't maintained anymore. Most classes swapped BungeeCord calls for Velocity ones one for one, and the main class, event listener, command base and config loading were rewritten. The tricky part was matching the old behavior exactly: one BungeeCord connect event is two events on Velocity, and Velocity's scheduler can start a task again while the last run is still going, so the plugin guards against that.
 
+## How I tested it
+
+There was no live Velocity proxy to test on, so the tests run the old plugin on a fake BungeeCord and the new one on a fake Velocity, both against a real Redis. They play the same scenarios to both (joins, queues, maintenance, kicks, 110 commands and a minigame launch against a fake panel) and compare every message, connection and Redis key. The only differences left are three small ones, kept on purpose and written up in the README.
