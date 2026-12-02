@@ -1,0 +1,62 @@
+---
+layout: default
+---
+{% assign projects = site.projects | sort: 'order' %}
+<article class="project">
+  <header class="wrap project-head">
+    <p class="crumbs"><a href="{{ '/#projects' | relative_url }}">Projects</a> <span aria-hidden="true">/</span> <span>{{ page.title }}</span></p>
+    <h1>{{ page.title }}</h1>
+    <p class="lede">{{ page.summary }}</p>
+    <dl class="facts">
+      <div><dt>Context</dt><dd>{{ page.context }}</dd></div>
+      <div><dt>My role</dt><dd>{{ page.role }}</dd></div>
+      <div><dt>Built with</dt><dd>{{ page.stack | array_to_sentence_string }}</dd></div>
+      {% if page.when %}<div><dt>When</dt><dd>{{ page.when }}</dd></div>{% endif %}
+    </dl>
+    <ul class="link-row link-row--buttons">
+      <li><a class="btn btn--primary" href="{{ page.repo }}">Code on GitHub</a></li>
+      {% if page.demo %}<li><a class="btn" href="{{ page.demo }}">Play it in your browser</a></li>{% endif %}
+    </ul>
+  </header>
+
+  <figure class="wrap project-cover">
+    <img src="{{ page.cover | relative_url }}" alt="{{ page.cover_alt }}" width="960" height="600">
+    {% if page.cover_caption %}<figcaption>{{ page.cover_caption }}</figcaption>{% endif %}
+  </figure>
+
+  {% if page.video %}
+  <section class="wrap project-video" aria-labelledby="pitch-title">
+    <h2 id="pitch-title">Video pitch</h2>
+    <div class="video-frame">
+      <iframe src="https://www.youtube-nocookie.com/embed/{{ page.video }}" title="{{ page.title }} video pitch" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="wrap project-body">
+    <div class="prose">
+      {{ content }}
+    </div>
+  </div>
+
+  {% if page.gallery %}
+  <section class="wrap gallery" aria-label="More screenshots">
+    {% for shot in page.gallery %}
+    <figure>
+      <img src="{{ shot.src | relative_url }}" alt="{{ shot.alt }}" width="960" height="600" loading="lazy">
+      <figcaption>{{ shot.caption }}</figcaption>
+    </figure>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <nav class="wrap" aria-label="More projects">
+    <div class="project-next">
+    {% for p in projects %}{% if p.url == page.url %}
+      {% if forloop.last %}{% assign next = projects.first %}{% else %}{% assign next_index = forloop.index %}{% assign next = projects[next_index] %}{% endif %}
+    {% endif %}{% endfor %}
+    <p>Next project</p>
+    <a href="{{ next.url | relative_url }}">{{ next.title }}</a>
+    </div>
+  </nav>
+</article>
