@@ -5,6 +5,10 @@
  * Move with WASD / arrow keys, or drag on the canvas. The ship fires on its own.
  * Large asteroids split in two. Some drop a power-up:
  *   triple shot (amber) or shield (blue).
+ *
+ * Feedback: screen shake and a short freeze on hits, a muzzle flash,
+ * a score that pops when it changes, phone vibration where supported,
+ * and optional synthesized sound effects (off by default).
  */
 (function () {
   "use strict";
@@ -21,6 +25,7 @@
   var scoreEl = root.querySelector("[data-arcade-score]");
   var bestEl = root.querySelector("[data-arcade-best]");
   var livesEl = root.querySelector("[data-arcade-lives]");
+  var soundBtn = root.querySelector("[data-arcade-sound]");
 
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -41,6 +46,7 @@
   };
 
   var BEST_KEY = "gg-asteroid-run-best";
+  var SOUND_KEY = "gg-asteroid-run-sound";
 
   // ---------- State ----------
   var state = "idle"; // idle | running | paused | over
@@ -51,6 +57,7 @@
   var score = 0, lives = 3, elapsed = 0, spawnTimer = 0, fireTimer = 0;
   var best = readBest();
   var lastTime = 0, rafId = 0, onScreen = true;
+  var shakeTime = 0, shakeMag = 0, freeze = 0, muzzle = 0;
 
   bestEl.textContent = best;
 
@@ -60,6 +67,102 @@
   function writeBest(v) {
     try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) { /* storage unavailable */ }
   }
+
+  // ---------- Feedback: sound, vibration, shake ----------
+  var audio = null;
+  var soundOn = false;
+  try { soundOn = localStorage.getItem(SOUND_KEY) === "on"; } catch (e) { /* storage unavailable */ }
+
+  function getAudio() {
+    if (!audio) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audio = new AC();
+    }
+    if (audio.state === "suspended") audio.resume();
+    return audio;
+  }
+
+  // A short tone that slides from one pitch to another
+  function tone(type, from, to, dur, vol, delay) {
+    var ac = getAudio();
+    if (!ac) return;
+    var t = ac.currentTime + (delay || 0);
+    var osc = ac.createOscillator();
+    var gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + dur);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain).connect(ac.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  // A filtered noise burst, for impacts
+  function crunch(dur, vol, cutoff) {
+    var ac = getAudio();
+    if (!ac) return;
+    var len = Math.floor(ac.sampleRate * dur);
+    var buf = ac.createBuffer(1, len, ac.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = ac.createBufferSource();
+    var filter = ac.createBiquadFilter();
+    var gain = ac.createGain();
+    src.buffer = buf;
+    filter.type = "lowpass";
+    filter.frequency.value = cutoff;
+    gain.gain.value = vol;
+    src.connect(filter).connect(gain).connect(ac.destination);
+    src.start();
+  }
+
+  var sfx = {
+    shoot: function () { tone("square", 880, 440, 0.05, 0.018); },
+    crack: function () { crunch(0.07, 0.12, 2400); },
+    smash: function () { crunch(0.22, 0.22, 900); tone("sine", 160, 60, 0.2, 0.12); },
+    pickup: function () { tone("triangle", 520, 780, 0.08, 0.08); tone("triangle", 780, 1170, 0.1, 0.08, 0.07); },
+    hit: function () { crunch(0.3, 0.3, 600); tone("sawtooth", 220, 55, 0.3, 0.08); },
+    over: function () { tone("triangle", 440, 330, 0.18, 0.09); tone("triangle", 330, 220, 0.2, 0.09, 0.17); tone("triangle", 220, 110, 0.4, 0.09, 0.36); }
+  };
+
+  function play(name) {
+    if (soundOn && sfx[name]) {
+      try { sfx[name](); } catch (e) { /* audio unavailable */ }
+    }
+  }
+
+  function buzz(pattern) {
+    if (navigator.vibrate) {
+      try { navigator.vibrate(pattern); } catch (e) { /* not allowed */ }
+    }
+  }
+
+  function shake(mag, time) {
+    if (reduceMotion) return;
+    if (mag >= shakeMag || shakeTime <= 0) { shakeMag = mag; shakeTime = time; }
+  }
+
+  function bump(el) {
+    el.classList.remove("is-bumped");
+    void el.offsetWidth; // restart the animation
+    el.classList.add("is-bumped");
+  }
+
+  function renderSoundButton() {
+    soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+    soundBtn.textContent = soundOn ? "Sound on" : "Sound off";
+  }
+  renderSoundButton();
+  soundBtn.addEventListener("click", function () {
+    soundOn = !soundOn;
+    try { localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off"); } catch (e) { /* storage unavailable */ }
+    renderSoundButton();
+    if (soundOn) play("pickup");
+    if (state === "running") canvas.focus({ preventScroll: true });
+  });
 
   // ---------- Setup ----------
   function resize() {
@@ -101,9 +204,16 @@
   }
 
   function updateHud() {
-    scoreEl.textContent = score;
-    livesEl.textContent = lives;
-    bestEl.textContent = best;
+    setHud(scoreEl, score, true);
+    setHud(livesEl, lives, true);
+    setHud(bestEl, best, false);
+  }
+
+  function setHud(el, value, pop) {
+    var text = String(value);
+    if (el.textContent === text) return;
+    el.textContent = text;
+    if (pop && state === "running") bump(el);
   }
 
   // ---------- Spawning ----------
@@ -146,6 +256,11 @@
 
   // ---------- Update ----------
   function update(dt) {
+    shakeTime = Math.max(0, shakeTime - dt);
+    muzzle = Math.max(0, muzzle - dt);
+    // A brief freeze on impact makes hits land
+    if (freeze > 0) { freeze -= dt; return; }
+
     elapsed += dt;
 
     // Stars drift faster while playing
@@ -188,6 +303,8 @@
     fireTimer -= dt;
     if (fireTimer <= 0) {
       fireTimer = 0.2;
+      muzzle = 0.05;
+      play("shoot");
       bullets.push({ x: player.x, y: player.y - 16, vx: 0, vy: -480 });
       if (player.triple > 0) {
         bullets.push({ x: player.x - 6, y: player.y - 12, vx: -110, vy: -460 });
@@ -227,6 +344,7 @@
           bullets.splice(j, 1);
           r.hp -= 1;
           r.flash = 0.08;
+          if (r.hp > 0) play("crack");
           if (r.hp <= 0) break;
         }
       }
@@ -254,6 +372,8 @@
       if (Math.hypot(player.x - d.x, player.y - d.y) < player.r + 12) {
         if (d.type === "triple") player.triple = 8;
         else player.shield = 6;
+        play("pickup");
+        buzz(15);
         burst(d.x, d.y, d.type === "triple" ? COLORS.amber : COLORS.shield, 12);
         drops.splice(i, 1);
       }
@@ -278,6 +398,7 @@
     var r = rocks[index];
     rocks.splice(index, 1);
     burst(r.x, r.y, COLORS.rockEdge, Math.round(r.r / 2));
+    if (r.r > 24) { shake(3, 0.12); play("smash"); } else { play("crack"); }
     if (!noScore) {
       score += r.r > 24 ? 3 : r.r > 15 ? 2 : 1;
       if (score > best) { best = score; writeBest(best); }
@@ -297,6 +418,10 @@
   function hitPlayer() {
     lives -= 1;
     player.hurt = 1.6;
+    freeze = 0.07;
+    shake(9, 0.32);
+    play("hit");
+    buzz(60);
     burst(player.x, player.y, COLORS.amber, 22);
     updateHud();
     if (lives <= 0) endGame();
@@ -307,6 +432,10 @@
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.fillStyle = COLORS.space;
     ctx.fillRect(0, 0, W, H);
+    if (shakeTime > 0) {
+      var m = shakeMag * (shakeTime > 0.1 ? 1 : shakeTime / 0.1);
+      ctx.translate((Math.random() * 2 - 1) * m, (Math.random() * 2 - 1) * m);
+    }
 
     for (var i = 0; i < stars.length; i++) {
       var st = stars[i];
@@ -343,6 +472,16 @@
 
     ctx.save();
     ctx.translate(p.x, p.y);
+
+    // Muzzle flash
+    if (muzzle > 0) {
+      ctx.fillStyle = COLORS.amber;
+      ctx.globalAlpha = muzzle / 0.05;
+      ctx.beginPath();
+      ctx.arc(0, -20, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
 
     // Thruster flame
     var flicker = reduceMotion ? 1 : 0.75 + Math.random() * 0.5;
@@ -500,6 +639,8 @@
   }
 
   function endGame() {
+    play("over");
+    buzz([40, 60, 90]);
     state = "over";
     keys = {};
     pointer.active = false;
