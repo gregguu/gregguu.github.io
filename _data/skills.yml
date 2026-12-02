@@ -1,13 +1,16 @@
 # Skills shown on the About page, grouped by area.
 
 - group: Languages
-  items: [Java, C#, JavaScript, SQL, Kotlin, HTML and CSS]
+  items: [Java, C#, JavaScript, Kotlin, Python, C, C++, SQL, HTML and CSS, BASIC]
 
 - group: Backend and data
-  items: [ASP.NET Core, Entity Framework, MySQL, PostgreSQL, Redis, REST APIs]
+  items: [ASP.NET Core, Entity Framework, MySQL, PostgreSQL, Redis, Firebase, REST APIs]
 
 - group: Games and servers
-  items: [Paper and Spigot plugins, Velocity proxy, HTML5 Canvas, State machines]
+  items: [Paper and Spigot plugins, Velocity proxy, Pterodactyl, HTML5 Canvas, State machines]
+
+- group: Mobile
+  items: [Jetpack Compose, Android]
 
 - group: Tools
-  items: [Git and GitHub, Maven, IntelliJ IDEA, Visual Studio, Android Studio, draw.io]
+  items: [Git and GitHub, Maven, Gradle, IntelliJ IDEA, Visual Studio, Android Studio, draw.io]

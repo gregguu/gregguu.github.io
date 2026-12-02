@@ -16,6 +16,11 @@ community:
     summary: >-
       I run a multi-server Minecraft RPG network and write the plugins
       that power it, from guilds and guild wars to cross-server queues.
+  - name: moba.club
+    link: https://moba.club
+    summary: >-
+      I host my own game servers, including moba.club, which runs Spirit Rift,
+      an anime-style arena game you play in the browser.
 
 # Interests outside of class.
 interests:
@@ -25,5 +30,5 @@ interests:
       browser games in my spare time.
   - name: Security
     summary: >-
-      I keep up with offensive and defensive security research and
-      conference talks.
+      I keep up with offensive and defensive security research, and I'm
+      working through TryHackMe and Google's Cybersecurity Certificate.

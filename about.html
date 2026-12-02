@@ -50,7 +50,7 @@ description: Background, skills and interests of Gregory Guzman, Computer Scienc
       <div class="beyond__group">
         <h3>Community</h3>
         <ul>
-          {% for c in extras.community %}<li><strong>{{ c.name }}</strong>: {{ c.summary }}</li>{% endfor %}
+          {% for c in extras.community %}<li><strong>{% if c.link %}<a href="{{ c.link }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</strong>: {{ c.summary }}</li>{% endfor %}
         </ul>
       </div>
       {% endif %}
@@ -67,6 +67,14 @@ description: Background, skills and interests of Gregory Guzman, Computer Scienc
 
   <section class="about__block" aria-labelledby="education-title">
     <h2 id="education-title">Education</h2>
-    <p><strong>{{ profile.school }}</strong>, {{ profile.program }}</p>
+    <div>
+      <p><strong>{{ profile.school }}</strong>, {{ profile.program }}</p>
+      {% if profile.courses.size > 0 %}
+      <h3>Also taking</h3>
+      <ul class="course-list">
+        {% for c in profile.courses %}<li><strong>{{ c.name }}</strong>: {{ c.detail }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </div>
   </section>
 </article>

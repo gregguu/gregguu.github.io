@@ -7,6 +7,13 @@ last_name: Guzman
 school: John Abbott College
 program: Computer Science
 
+# Courses outside of college, shown under Education on the About page
+courses:
+  - name: TryHackMe
+    detail: hands-on cybersecurity labs
+  - name: Google Cybersecurity Certificate
+    detail: Coursera, in progress
+
 links:
   github: https://github.com/gregguu
   linkedin: https://www.linkedin.com/in/gregory-guzman-6493672b4/
