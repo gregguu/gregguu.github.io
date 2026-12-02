@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" role="img" aria-labelledby="t">
+  <title id="t">Players join through a proxy with a priority queue, which sends them to floor servers. Redis links the servers and MySQL stores player data.</title>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#1E2847" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#7C88A8"/>
+    </marker>
+  </defs>
+  <rect width="960" height="600" fill="#131B33"/>
+  <rect width="960" height="600" fill="url(#grid)"/>
+
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#C9D2E6">
+    <!-- Players -->
+    <text x="64" y="186" font-size="21" fill="#9AA6C2">Players</text>
+    <g fill="#DCE3F2">
+      <circle cx="84" cy="230" r="11"/><circle cx="120" cy="230" r="11"/>
+      <circle cx="84" cy="270" r="11"/><circle cx="120" cy="270" r="11"/>
+      <circle cx="84" cy="310" r="11"/><circle cx="120" cy="310" r="11"/>
+    </g>
+    <path d="M148 270L218 270" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <!-- Proxy with queue -->
+    <rect x="228" y="150" width="250" height="240" rx="8" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+    <text x="250" y="188" font-size="25" font-weight="600" fill="#DCE3F2">Velocity proxy</text>
+    <text x="250" y="226" font-size="20" fill="#9AA6C2">Priority queue</text>
+    <g>
+      <rect x="250" y="242" width="206" height="28" rx="4" fill="#F2A33A"/>
+      <rect x="250" y="278" width="206" height="28" rx="4" fill="#2B3657" stroke="#7C88A8"/>
+      <rect x="250" y="314" width="206" height="28" rx="4" fill="#2B3657" stroke="#7C88A8"/>
+      <text x="262" y="262" font-size="19" fill="#131B33" font-weight="600">next in line</text>
+    </g>
+    <text x="250" y="372" font-size="19" fill="#9AA6C2">throttled transfers</text>
+
+    <!-- Floors as a tower -->
+    <text x="640" y="96" font-size="21" fill="#9AA6C2">Floor servers</text>
+    <g>
+      <rect x="640" y="112" width="250" height="84" rx="6" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+      <text x="662" y="162" font-size="25" font-weight="600" fill="#DCE3F2">Floor 3</text>
+      <rect x="640" y="214" width="250" height="84" rx="6" fill="#1B2545" stroke="#7C88A8" stroke-width="2"/>
+      <text x="662" y="264" font-size="25" font-weight="600" fill="#DCE3F2">Floor 2</text>
+      <rect x="640" y="316" width="250" height="84" rx="6" fill="#1B2545" stroke="#F2A33A" stroke-width="2.5"/>
+      <text x="662" y="366" font-size="25" font-weight="600" fill="#DCE3F2">Floor 1</text>
+    </g>
+    <path d="M486 256L630 256" stroke="#7C88A8" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M486 300C560 300 560 358 630 358" fill="none" stroke="#F2A33A" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <!-- Redis bus -->
+    <path d="M228 462H890" stroke="#8FC9FF" stroke-width="3" stroke-dasharray="10 8"/>
+    <path d="M353 390V462M765 400V462" stroke="#8FC9FF" stroke-width="2" stroke-dasharray="6 6"/>
+    <text x="228" y="494" font-size="21" fill="#8FC9FF">Redis: live messages between the proxy and every floor</text>
+
+    <!-- MySQL -->
+    <g transform="translate(64 430)">
+      <ellipse cx="50" cy="12" rx="50" ry="12" fill="#2B3657" stroke="#7C88A8" stroke-width="2"/>
+      <path d="M0 12V72C0 79 22 84 50 84C78 84 100 79 100 72V12" fill="#2B3657" stroke="#7C88A8" stroke-width="2"/>
+      <ellipse cx="50" cy="12" rx="50" ry="12" fill="none" stroke="#7C88A8" stroke-width="2"/>
+      <text x="50" y="56" font-size="21" text-anchor="middle" font-weight="600" fill="#DCE3F2">MySQL</text>
+    </g>
+    <path d="M168 470H222" stroke="#7C88A8" stroke-width="2"/>
+  </g>
+</svg>
