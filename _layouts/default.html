@@ -14,6 +14,7 @@
   {% include footer.html %}
   <script src="{{ '/assets/js/theme.js' | relative_url }}?v={{ v }}" defer></script>
   <script src="{{ '/assets/js/surface.js' | relative_url }}?v={{ v }}" defer></script>
+  <script src="{{ '/assets/js/nav.js' | relative_url }}?v={{ v }}" defer></script>
   {% if page.scripts %}{% for script in page.scripts %}
   <script src="{{ script | relative_url }}?v={{ v }}" defer></script>
   {% endfor %}{% endif %}

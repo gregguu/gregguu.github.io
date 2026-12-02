@@ -224,7 +224,10 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   transition: border-color 0.15s ease;
 }
 .site-nav a:hover { border-bottom-color: var(--rule); color: var(--ink); }
-.site-nav a[aria-current] { border-bottom-color: var(--signal); }
+/* Without JavaScript the page's own link is underlined; nav.js takes over
+   and moves the underline to whatever section is on screen */
+.site-nav:not(.is-spying) a[aria-current],
+.site-nav a.is-active { border-bottom-color: var(--signal); }
 .site-header__end { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2rem); }
 
 /* Light/dark switch: a little sky. The sun rolls across and turns into
