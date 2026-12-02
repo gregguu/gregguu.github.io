@@ -173,10 +173,29 @@
     // Start from the home page ship if there is one, else fly in from below
     var start = typeof window.ggShipPosition === "function" ? window.ggShipPosition() : null;
     var sx = start ? start.x : W / 2, sy = start ? start.y : H + 40;
-    var mx = (sx + px) / 2, my = (sy + py) / 2;
-    var nx = -(py - sy), ny = px - sx, nl = Math.hypot(nx, ny) || 1;
-    var bend = Math.min(160, nl * 0.25);
-    var cx = mx + (nx / nl) * bend, cy = my + (ny / nl) * bend;
+
+    // The path: the ship swings around the portal and spirals in, getting
+    // smaller as if it were flying away from you into the distance.
+    var r0 = Math.hypot(sx - px, sy - py) || 1;
+    var a0 = Math.atan2(sy - py, sx - px);
+    var sweep = Math.PI * clamp(1.45 - r0 / 900, 0.7, 1.35);
+    function spiralAt(u, dir) {
+      var a = a0 + dir * sweep * u;
+      var r = r0 * Math.pow(1 - u, 1.7);
+      return { x: px + Math.cos(a) * r, y: py + Math.sin(a) * r };
+    }
+    // curve whichever way keeps the ship on the screen
+    function offscreen(dir) {
+      var out = 0;
+      for (var k = 1; k < 20; k++) {
+        var q = spiralAt(k / 20, dir);
+        out += Math.max(0, 10 - q.x) + Math.max(0, q.x - W + 10) + Math.max(0, 10 - q.y) + Math.max(0, q.y - H + 10);
+      }
+      return out;
+    }
+    var prefer = Math.cos(a0) < 0 ? 1 : -1; // the way the ship is already pointing
+    var dir = offscreen(prefer) <= offscreen(-prefer) + 40 ? prefer : -prefer;
+    var trail = [];
 
     var stars = [];
     for (var i = 0; i < 110; i++) {
@@ -185,7 +204,7 @@
 
     var t0 = performance.now(), lastS = 0, done = false, prev = t0;
     var tunnel = makeTunnel(W, H);
-    var END = 1900; // portal by 1.05s, then hyperspace until the page changes
+    var END = 2050; // in the portal by 0.95s, then hyperspace until the page changes
 
     function go() {
       if (done) return;
@@ -201,8 +220,8 @@
       ctx.clearRect(0, 0, W, H);
 
       // after the dive: only the ship, racing through hyperspace
-      if (t >= 1.05) {
-        var k = clamp((t - 1.05) / 0.3, 0, 1);
+      if (t >= 1.2) {
+        var k = clamp((t - 1.2) / 0.3, 0, 1);
         drawHyperspace(ctx, C, tunnel, W, H, t, dt, H * 0.62 - 20 * k, 1.6 + 0.6 * k);
         if (ms >= END) { go(); return; }
         requestAnimationFrame(frame);
@@ -210,12 +229,13 @@
       }
 
       var open = easeOutBack(clamp(t / 0.3, 0, 1));
-      var s = easeIn(clamp((t - 0.12) / 0.68, 0, 1));
+      var lin = clamp((t - 0.12) / 0.83, 0, 1);
+      var s = lin * lin * (3 - 2 * lin); // smooth start and finish
       var speed = (s - lastS) * 60;
       lastS = s;
 
       // warp streaks pour into the portal, longer as the ship speeds up
-      var warp = clamp(t / 0.8, 0, 1);
+      var warp = clamp(t / 0.95, 0, 1);
       ctx.lineCap = "round";
       for (var i = 0; i < stars.length; i++) {
         var st = stars[i];
@@ -233,21 +253,31 @@
         ctx.stroke();
       }
 
-      drawPortal(ctx, px, py, R * open * (1 + Math.max(0, s - 0.9) * 2), t * 7, C.dark);
+      drawPortal(ctx, px, py, R * open * (1 + Math.max(0, s - 0.92) * 3), t * 7, C.dark);
 
       if (s < 1) {
-        var u = s, iu = 1 - u;
-        var x = iu * iu * sx + 2 * iu * u * cx + u * u * px;
-        var y = iu * iu * sy + 2 * iu * u * cy + u * u * py;
-        var tx = 2 * iu * (cx - sx) + 2 * u * (px - cx);
-        var ty = 2 * iu * (cy - sy) + 2 * u * (py - cy);
-        var scale = 1.4 - 1.3 * u * u;
-        drawShip(ctx, C, x, y, Math.atan2(ty, tx), scale, clamp(0.4 + speed * 8, 0.4, 2.2));
+        var here = spiralAt(s, dir);
+        var ahead = spiralAt(Math.min(1, s + 0.01), dir);
+        var depth = 0.07 + 0.93 * Math.pow(1 - s, 1.35); // shrinks into the distance
+        trail.push({ x: here.x, y: here.y, w: depth });
+        if (trail.length > 16) trail.shift();
+        // a fading trail shows the curve it took
+        ctx.lineCap = "round";
+        for (var j = 1; j < trail.length; j++) {
+          var a1 = trail[j - 1], a2 = trail[j];
+          ctx.strokeStyle = C.flame;
+          ctx.globalAlpha = (j / trail.length) * 0.55;
+          ctx.lineWidth = Math.max(1, 5 * a2.w);
+          ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        var heading = Math.atan2(ahead.y - here.y, ahead.x - here.x);
+        drawShip(ctx, C, here.x, here.y, heading, depth, clamp(0.6 + speed * 6, 0.6, 2));
       }
 
       // the portal swallows the screen: hyperspace pours out of it
-      if (t > 0.8) {
-        var f = clamp((t - 0.8) / 0.25, 0, 1);
+      if (t > 0.95) {
+        var f = clamp((t - 0.95) / 0.25, 0, 1);
         var far = Math.hypot(Math.max(px, W - px), Math.max(py, H - py));
         ctx.fillStyle = spaceColour(C.dark);
         ctx.globalAlpha = 1;
