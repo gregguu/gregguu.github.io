@@ -23,7 +23,7 @@ My Minecraft RPG network is laid out like floors in a tower: each server is one 
 
 ## Who it's for
 
-Players get one continuous RPG instead of a set of disconnected servers. For me as the server owner, it's the foundation the other plugins on the network, like KarmaGuilds, build on.
+Players get one continuous RPG instead of a set of disconnected servers. For me as the server owner, it's the foundation the other plugins on the network, like Guilds, build on.
 
 ## Features
 
