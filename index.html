@@ -41,15 +41,6 @@ scripts:
   </div>
   <p class="field__hint" data-hint>
     <span class="field__hint-mouse">Click an asteroid to blast it open. Move the mouse or press <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to fly.</span>
-    <span class="field__hint-touch">Tap an asteroid to blast it open.</span>
+    <span class="field__hint-touch">Tap an asteroid to blast it open, or tap anywhere to fly there.</span>
   </p>
 </section>
-
-<nav class="wrap field-list" aria-label="All projects">
-  <h2 class="field-list__title">All projects</h2>
-  <ul>
-    {% for p in projects %}
-    <li><a href="{{ p.url | relative_url }}">{{ p.title }}</a> <span>{{ p.tagline }}</span></li>
-    {% endfor %}
-  </ul>
-</nav>

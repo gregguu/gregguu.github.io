@@ -5,8 +5,9 @@
  * Move the mouse over the field (or press WASD) and the ship follows you.
  * Leave it alone for a few seconds and it goes back to flying itself.
  *
- * The projects are big asteroids. The links on top of them work right away;
- * shooting one cracks it open and shows the project's cover, just for fun.
+ * The projects are big asteroids, placed somewhere new on every visit and
+ * drifting slowly. Click one and the ship flies over and shoots it open to
+ * show the project. A refresh closes them all again.
  */
 (function () {
   "use strict";
@@ -25,7 +26,6 @@
   var calm = mq("(prefers-reduced-motion: reduce)");
 
   var BEST_KEY = "gg-field-best";
-  var OPEN_KEY = "gg-field-open";
 
   var W = 0, H = 0, dpr = 1;
   var C = {};
@@ -66,12 +66,7 @@
     };
   }
 
-  function openedList() {
-    try { return JSON.parse(sessionStorage.getItem(OPEN_KEY)) || []; } catch (e) { return []; }
-  }
-
   function setupProjects() {
-    var opened = openedList();
     projects = rockEls.map(function (el, i) {
       var rand = seeded(97 + i * 131);
       var cracks = [];
@@ -89,11 +84,88 @@
       var p = {
         el: el, key: el.getAttribute("data-rock"),
         x: 0, y: 0, r: 0, hp: 6, maxHp: 6, flash: 0, jitter: 0,
-        rot: rand() * Math.PI * 2, spin: (rand() - 0.5) * 0.12, bob: rand() * Math.PI * 2,
-        points: outline(13, rand), cracks: cracks, open: false
+        rot: rand() * Math.PI * 2, spin: (rand() - 0.5) * 0.12,
+        points: outline(13, rand), cracks: cracks, open: false,
+        // where it sits, as a share of the field, and how it drifts around that spot
+        fx: null, fy: null, bx: 0, by: 0, ox: 0, oy: 0,
+        ax: 8 + Math.random() * 10, ay: 6 + Math.random() * 8,
+        wx: 0.25 + Math.random() * 0.25, wy: 0.2 + Math.random() * 0.25,
+        px: Math.random() * 6.3, py: Math.random() * 6.3
       };
-      if (opened.indexOf(p.key) !== -1) { p.open = true; el.classList.add("is-open"); }
       return p;
+    });
+  }
+
+  // Scatter the project rocks: away from the name, the score, the hint and the
+  // ship's lane, and not on top of each other. Falls back to the CSS spots.
+  function placeRocks(rect) {
+    var w = rect.width, h = rect.height;
+    var keepOut = [];
+    function avoid(sel, pad) {
+      var el = field.querySelector(sel);
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width) return;
+      keepOut.push({ l: r.left - rect.left - pad, t: r.top - rect.top - pad, r: r.right - rect.left + pad, b: r.bottom - rect.top + pad });
+    }
+    avoid(".field__name", 28);
+    avoid(".field__line", 28);
+    avoid(".field__hud", 16);
+    avoid(".field__hint", 12);
+
+    var size = projects[0].el.offsetWidth;
+    var narrow = w < 760;
+    var halfW = Math.max(size / 2, narrow ? 78 : 108);
+    var label = narrow ? 78 : 58; // the name tag under the rock wraps to more lines on phones
+    var minX = narrow ? 80 : 130, maxX = w - minX;
+    var minY = size / 2 + 20, maxY = h - (narrow ? 150 : 120) - size / 2 - label;
+    function boxAt(x, y) { return { l: x - halfW, t: y - size / 2, r: x + halfW, b: y + size / 2 + label }; }
+    function hits(a, b, pad) { return a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad; }
+
+    // Phones are too narrow for free scattering: zigzag down the field in a
+    // random order, nudged a little so it never looks the same twice
+    if (narrow) {
+      var top = 0;
+      keepOut.forEach(function (k) { if (k.t < h * 0.5) top = Math.max(top, k.b); });
+      var y0 = top + size / 2 + 30;
+      var y1 = h - 150 - size / 2 - label;
+      var step = (y1 - y0) / Math.max(1, projects.length - 1);
+      var order = projects.slice().sort(function () { return Math.random() - 0.5; });
+      var leftFirst = Math.random() < 0.5;
+      order.forEach(function (p, i) {
+        var left = (i % 2 === 0) === leftFirst;
+        var x = (left ? 0.29 : 0.71) * w + (Math.random() - 0.5) * 24;
+        var y = y0 + i * step + (Math.random() - 0.5) * Math.min(24, step * 0.15);
+        p.fx = x / w;
+        p.fy = y / h;
+      });
+      return;
+    }
+
+    for (var attempt = 0; attempt < 40; attempt++) {
+      var placed = [], ok = true;
+      for (var i = 0; i < projects.length && ok; i++) {
+        var found = null;
+        for (var tries = 0; tries < 250 && !found; tries++) {
+          var x = minX + Math.random() * (maxX - minX);
+          var y = minY + Math.random() * (maxY - minY);
+          var b = boxAt(x, y);
+          var clash = keepOut.some(function (k) { return hits(b, k, 0); }) ||
+            placed.some(function (q) { return hits(b, q.box, 22); });
+          if (!clash) found = { x: x, y: y, box: b };
+        }
+        if (found) placed.push(found); else ok = false;
+      }
+      if (ok) {
+        placed.forEach(function (q, i) { projects[i].fx = q.x / w; projects[i].fy = q.y / h; });
+        return;
+      }
+    }
+    // no room for a random layout: use the spots written in the page
+    projects.forEach(function (p) {
+      var r = p.el.getBoundingClientRect();
+      p.fx = (r.left - rect.left + r.width / 2) / w;
+      p.fy = (r.top - rect.top + r.height / 2) / h;
     });
   }
 
@@ -104,11 +176,15 @@
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
+    if (projects.length && projects[0].fx === null) placeRocks(rect);
     projects.forEach(function (p) {
-      var r = p.el.getBoundingClientRect();
-      p.x = r.left - rect.left + r.width / 2;
-      p.y = r.top - rect.top + r.height / 2;
-      p.r = r.width * 0.42;
+      p.bx = p.fx * W;
+      p.by = p.fy * H;
+      p.el.style.left = p.bx + "px";
+      p.el.style.top = p.by + "px";
+      p.r = p.el.offsetWidth * 0.42;
+      p.x = p.bx + p.ox;
+      p.y = p.by + p.oy;
     });
     if (!ship) {
       ship = { x: W * 0.5, y: H - 80, r: 13, shield: 0, triple: 0, hurt: 0 };
@@ -192,9 +268,12 @@
       if (!clip.src) clip.src = clip.getAttribute("data-clip");
       if (!calm) { var pr = clip.play(); if (pr && pr.catch) pr.catch(function () {}); }
     }
-    var list = openedList();
-    if (list.indexOf(p.key) === -1) list.push(p.key);
-    try { sessionStorage.setItem(OPEN_KEY, JSON.stringify(list)); } catch (e) { /* storage unavailable */ }
+    // keep the card on screen when the rock sits near an edge
+    var half = p.el.querySelector(".rock__card").offsetWidth / 2;
+    var shift = 0;
+    if (p.x - half < 12) shift = 12 + half - p.x;
+    else if (p.x + half > W - 12) shift = W - 12 - half - p.x;
+    p.el.style.setProperty("--shift", Math.round(shift) + "px");
   }
 
   // ---------- Autopilot ----------
@@ -357,6 +436,15 @@
       p.rot += p.spin * dt;
       p.flash = Math.max(0, p.flash - dt);
       p.jitter = Math.max(0, p.jitter - dt);
+      // drift around its spot; an open card holds still so it's easy to click
+      if (!p.open) {
+        p.ox = Math.sin(t * p.wx + p.px) * p.ax;
+        p.oy = Math.cos(t * p.wy + p.py) * p.ay;
+        p.el.style.setProperty("--fx", p.ox.toFixed(1) + "px");
+        p.el.style.setProperty("--fy", p.oy.toFixed(1) + "px");
+      }
+      p.x = p.bx + p.ox;
+      p.y = p.by + p.oy;
     });
 
     for (i = sparks.length - 1; i >= 0; i--) {
@@ -395,7 +483,7 @@
     if (p.open) return;
     var jx = p.jitter > 0 ? (Math.random() - 0.5) * 4 : 0;
     var jy = p.jitter > 0 ? (Math.random() - 0.5) * 4 : 0;
-    var y = p.y + (calm ? 0 : Math.sin(t * 0.9 + p.bob) * 3);
+    var y = p.y;
     polygon(p.x + jx, y + jy, p.r, p.rot, p.points);
     ctx.fillStyle = p.flash > 0 ? C.edge : C.rock;
     ctx.fill();
@@ -548,7 +636,28 @@
     pointer.y = e.clientY - rect.top;
     takeOver();
   });
-  field.addEventListener("pointerleave", function () { pointer.inside = false; });
+  field.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") pointer.inside = false; });
+
+  // Phones: tap anywhere on the field to fly there (a drag still scrolls the page)
+  var tapStart = null;
+  field.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "mouse") return;
+    tapStart = { x: e.clientX, y: e.clientY, t: performance.now() };
+  });
+  field.addEventListener("pointerup", function (e) {
+    if (e.pointerType === "mouse" || !tapStart) return;
+    var moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+    var quick = performance.now() - tapStart.t < 500;
+    tapStart = null;
+    if (moved > 10 || !quick || (e.target.closest && e.target.closest("a"))) return;
+    var rect = field.getBoundingClientRect();
+    pointer.inside = true;
+    pointer.x = e.clientX - rect.left;
+    pointer.y = e.clientY - rect.top - 34; // the ship's nose lands on your finger
+    takeOver();
+    kick();
+  });
+  field.addEventListener("pointercancel", function () { tapStart = null; });
 
   var KEYMAP = { a: "left", A: "left", d: "right", D: "right", w: "up", W: "up", s: "down", S: "down" };
   function typing(el) {
@@ -605,7 +714,12 @@
   var resizeTimer = 0;
   window.addEventListener("resize", function () {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(layout, 100);
+    resizeTimer = setTimeout(function () {
+      var wasNarrow = W < 760;
+      var nowNarrow = field.getBoundingClientRect().width < 760;
+      if (wasNarrow !== nowNarrow) projects.forEach(function (p) { p.fx = null; p.fy = null; });
+      layout();
+    }, 100);
   });
   // coming back with the browser's Back button: show cracked rocks as they were
   window.addEventListener("pageshow", function (e) { if (e.persisted) { layout(); kick(); } });
