@@ -1,4 +1,6 @@
 <!doctype html>
+{%- comment -%} v changes on every build, so browsers never keep an old copy of the CSS or JS {%- endcomment -%}
+{%- assign v = site.time | date: '%s' -%}
 <html lang="{{ site.lang | default: 'en' }}">
 <head>
 {% include head.html %}
@@ -10,10 +12,10 @@
     {{ content }}
   </main>
   {% include footer.html %}
-  <script src="{{ '/assets/js/theme.js' | relative_url }}" defer></script>
-  <script src="{{ '/assets/js/surface.js' | relative_url }}" defer></script>
+  <script src="{{ '/assets/js/theme.js' | relative_url }}?v={{ v }}" defer></script>
+  <script src="{{ '/assets/js/surface.js' | relative_url }}?v={{ v }}" defer></script>
   {% if page.scripts %}{% for script in page.scripts %}
-  <script src="{{ script | relative_url }}" defer></script>
+  <script src="{{ script | relative_url }}?v={{ v }}" defer></script>
   {% endfor %}{% endif %}
 </body>
 </html>
