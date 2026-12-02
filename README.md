@@ -47,5 +47,5 @@ Then open `http://localhost:4000`.
 
 ## Credits
 
-- Fonts: [Chakra Petch](https://github.com/m4rc1e/Chakra-Petch) and [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/), both under the SIL Open Font License (see `assets/fonts/`).
+- Fonts: [Chakra Petch](https://github.com/m4rc1e/Chakra-Petch), [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) and the zero from [Public Sans](https://public-sans.digital.gov/), all under the SIL Open Font License (see `assets/fonts/`).
 - Space Raider XD screenshots show art from [Starsector](https://fractalsoftworks.com/), used in that school project.

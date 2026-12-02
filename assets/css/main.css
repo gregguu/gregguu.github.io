@@ -11,6 +11,9 @@
 @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-style: normal; font-display: swap; src: url("../fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-style: italic; font-display: swap; src: url("../fonts/atkinson-hyperlegible-latin-400-italic.woff2") format("woff2"); }
 @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 700; font-style: normal; font-display: swap; src: url("../fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); }
+/* Atkinson's zero is slashed (0 with a stroke). Borrow a plain zero from Public Sans for body text. */
+@font-face { font-family: "Plain Zero"; font-weight: 400; font-display: swap; src: url("../fonts/public-sans-zero-400.woff2") format("woff2"); unicode-range: U+0030; }
+@font-face { font-family: "Plain Zero"; font-weight: 700; font-display: swap; src: url("../fonts/public-sans-zero-700.woff2") format("woff2"); unicode-range: U+0030; }
 
 :root {
   --paper: #EEF1F5;
@@ -24,7 +27,7 @@
   --amber: #F2A33A;
 
   --font-head: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Plain Zero", "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
 
   /* Classic modular scale (12, 14, 16, 18, 21, 24, 36, 48, 60, 72) */
   --step--1: 0.875rem;
