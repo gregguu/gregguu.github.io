@@ -32,9 +32,14 @@
 
   apply(root.getAttribute("data-theme") === "dark" ? "dark" : "light");
 
-  function flip() {
+  function flip(e) {
     var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    try { localStorage.setItem("theme", next); } catch (e) {}
+    try { localStorage.setItem("theme", next); } catch (err) {}
+    // with animations on, the switch throws a shuriken and the new theme opens
+    // up behind it (shuriken.js); it plays its own sounds
+    var from = e && e.currentTarget;
+    if (from === setting) from = setting.querySelector(".theme-toggle") || setting;
+    if (window.ggShuriken && window.ggShuriken.slice(from, function () { apply(next); }, next === "dark")) return;
     apply(next);
     if (window.ggSound) window.ggSound.play(next === "dark" ? "off" : "on");
     // short buzz on phones, like the game does

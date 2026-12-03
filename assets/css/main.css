@@ -1145,6 +1145,21 @@ html.is-breach .site-footer { animation: breach-jitter 0.1s steps(2) infinite; }
 @keyframes link-sweep { to { transform: translateX(100%); } }
 .cursor-ship { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
 
+/* The light/dark switch throws a shuriken (shuriken.js). The old theme stays
+   as a still picture and the new one opens up through a circle behind the
+   shuriken, so the usual cross-fade is off. The shuriken and the cursor ship
+   stay live on top. */
+.shuriken-fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 70; view-transition-name: gg-slice; }
+.is-slicing .cursor-ship { view-transition-name: gg-cursor; }
+.is-slicing::view-transition-old(root),
+.is-slicing::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.is-slicing::view-transition-group(gg-slice),
+.is-slicing::view-transition-group(gg-cursor),
+.is-slicing::view-transition-new(gg-slice),
+.is-slicing::view-transition-new(gg-cursor) { animation: none; }
+.is-slicing::view-transition-old(gg-slice),
+.is-slicing::view-transition-old(gg-cursor) { animation: none; opacity: 0; }
+
 /* ---------- Menu (menu.js) ---------- */
 .menu-btn {
   display: inline-grid;

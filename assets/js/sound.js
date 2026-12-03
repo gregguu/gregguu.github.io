@@ -261,6 +261,40 @@
       noise({ type: "lowpass", f: 3000, to: 300, slide: 0.6, a: 0.004, r: 0.7, vol: 0.16 });
       noise({ type: "highpass", f: 2000, a: 0.002, r: 0.3, vol: 0.06 });
     },
+    // the shuriken: blades chopping the air faster and faster, with a ringing
+    // whine on top, then dropping away as it flies off
+    whirl: function () {
+      var t = ctx.currentTime, dur = 1.15;
+      var src = ctx.createBufferSource();
+      src.buffer = noiseBuf; src.loop = true;
+      var bp = ctx.createBiquadFilter();
+      bp.type = "bandpass"; bp.Q.value = 2.2;
+      bp.frequency.setValueAtTime(700, t);
+      bp.frequency.exponentialRampToValueAtTime(2600, t + 0.4);
+      bp.frequency.exponentialRampToValueAtTime(1100, t + dur);
+      var g = ctx.createGain();
+      envelope(g, t, 0.22, Math.min(0.9, 0.22 * trim), 0.5, 0.4);
+      var chop = ctx.createGain(); // the blades: the level pulses
+      chop.gain.value = 0.55;
+      var lfo = ctx.createOscillator(), depth = ctx.createGain();
+      lfo.type = "triangle";
+      lfo.frequency.setValueAtTime(9, t);
+      lfo.frequency.exponentialRampToValueAtTime(46, t + 0.35);
+      lfo.frequency.exponentialRampToValueAtTime(30, t + dur);
+      depth.gain.value = 0.45;
+      lfo.connect(depth); depth.connect(chop.gain);
+      src.connect(bp); bp.connect(g); g.connect(chop); chop.connect(master);
+      src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.05);
+      lfo.start(t); lfo.stop(t + dur + 0.05);
+      tone({ f: 700, to: 1500, slide: 0.36, a: 0.2, hold: 0.45, r: 0.45, vol: 0.025, type: "triangle", vib: [38, 30] });
+    },
+    // thrown: a sharp swish and a bright ring
+    slash: function () {
+      noise({ type: "highpass", f: 5200, to: 1400, slide: 0.18, a: 0.003, r: 0.2, vol: 0.14 });
+      tone({ f: 2637, a: 0.002, r: 0.35, vol: 0.03, type: "triangle", vib: [11, 18] });
+      tone({ f: 3951, at: 0.02, a: 0.002, r: 0.25, vol: 0.018, type: "sine" });
+      tone({ f: 140, to: 60, slide: 0.18, a: 0.003, r: 0.2, vol: 0.08 });
+    },
     zap: function () {
       tone({ f: 2200, to: 180, slide: 0.35, a: 0.003, r: 0.4, vol: 0.1, type: "sawtooth", lp: 5000 });
       tone({ f: 90, a: 0.005, hold: 0.25, r: 0.15, vol: 0.06, type: "square", lp: 700 });
@@ -295,6 +329,8 @@
   LEVEL.ping = 2.25;
   LEVEL.charge = 1.05;
   LEVEL.blast = 1.4; // as big as the ship exploding
+  LEVEL.whirl = 1.15; // the shuriken: louder than the switch's click, under the beam
+  LEVEL.slash = 2.8;
   var GAP = { ping: 0.09, drop: 0.25, shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04, swish: 0.03, pop: 0.03, unpop: 0.03, blip: 0.05 };
 
   function play(name, opt) {
