@@ -1800,6 +1800,16 @@
       return { x: rect.left + ship.x, y: rect.top + ship.y };
     };
 
+    // the wizard (wizard.js) looks here for the ship, and whether you're flying it
+    window.ggField = {
+      el: field,
+      calm: calm,
+      ship: function () {
+        if (!ship) return null;
+        return { x: ship.x, y: ship.y, r: ship.r, alive: ship.state === "alive" && !window.ggWarping, player: control === "player" };
+      }
+    };
+
     on(document, "themechange", function () { readColours(); draw(); });
     on(document, "gfxchange", function () { draw(); });
     on(document, "visibilitychange", kick);
@@ -1851,6 +1861,7 @@
       delete window.ggShipLand;
       delete window.ggShipPark;
       delete window.ggShipPosition;
+      delete window.ggField;
     };
   }
 

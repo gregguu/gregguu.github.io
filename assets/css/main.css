@@ -13,6 +13,8 @@
 @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 700; font-style: normal; font-display: swap; src: url("../fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); }
 /* Atkinson's zero is slashed (0 with a stroke). Borrow a plain zero from Public Sans for body text. */
 @font-face { font-family: "Plain Zero"; font-weight: 400; font-display: swap; src: url("../fonts/public-sans-zero-400.woff2") format("woff2"); unicode-range: U+0030; }
+@font-face { font-family: "Pixelify Sans"; font-weight: 500; font-style: normal; font-display: swap; src: url("../fonts/pixelify-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Pixelify Sans"; font-weight: 700; font-style: normal; font-display: swap; src: url("../fonts/pixelify-sans-latin-700-normal.woff2") format("woff2"); }
 @font-face { font-family: "Plain Zero"; font-weight: 700; font-display: swap; src: url("../fonts/public-sans-zero-700.woff2") format("woff2"); unicode-range: U+0030; }
 
 :root {
@@ -447,6 +449,111 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   isolation: isolate;
 }
 .field__canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.field__wizard { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+
+/* The wizard's speech bubble (wizard.js): his tip types out letter by letter */
+.wizard-say {
+  position: absolute;
+  z-index: 6;
+  width: max-content;
+  max-width: min(19rem, calc(100% - 16px));
+  padding: 0.6rem 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--ink);
+  font-size: var(--step--1);
+  line-height: 1.45;
+  pointer-events: none;
+  animation: say-pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.wizard-say::after { /* the tail, pointing at him */
+  content: "";
+  position: absolute;
+  left: var(--tail, 50%);
+  bottom: -8px;
+  width: 12px;
+  height: 12px;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  background: var(--paper);
+  transform: translateX(-50%) rotate(45deg);
+}
+.wizard-say.is-below::after { top: -8px; bottom: auto; transform: translateX(-50%) rotate(225deg); }
+.wizard-say__text { margin: 0; }
+.wizard-say__rest { visibility: hidden; }
+.wizard-say.is-typing .wizard-say__typed::after { content: "\2588"; display: inline-block; width: 0; margin-left: 1px; font-size: 0.8em; animation: say-caret 0.7s steps(1) infinite; } /* (takes no room, so nothing shifts) */
+.wizard-say.is-leaving { opacity: 0; transform: translateY(-6px); }
+.wizard-say[hidden] { display: none !important; }
+.wizard-say__face, .wizard-say__name, .wizard-say__more { display: none; }
+
+/* In detailed graphics: a game dialogue box. A pixel frame (dark, white,
+   dark, with notched corners), his portrait and name in his robe colour, a
+   pixel font, and a little arrow that bobs once he's done talking. */
+.wizard-say.is-fancy {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  align-items: start;
+  max-width: min(24rem, calc(100% - 16px));
+  padding: 6px 10px 8px 6px;
+  border: 9px solid transparent;
+  border-radius: 0;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' shape-rendering='crispEdges'%3E%3Cpath fill='%230B0E1C' d='M1 0h7v1H1zM1 8h7v1H1zM0 1h1v7H0zM8 1h1v7H8z'/%3E%3Cpath fill='%23F1F3F5' d='M1 1h7v7H1z'/%3E%3Cpath fill='%230B0E1C' d='M2 2h5v5H2z'/%3E%3C/svg%3E") 3 / 9px / 0 stretch;
+  background: linear-gradient(#222A5C, #141A3A) padding-box;
+  box-shadow: none;
+  color: #F1F3F5;
+  font-family: "Pixelify Sans", var(--font-head), sans-serif;
+  font-weight: 500;
+  font-size: 0.98rem;
+  line-height: 1.35;
+  filter: drop-shadow(5px 5px 0 rgba(4, 6, 14, 0.4));
+}
+.wizard-say.is-fancy .wizard-say__face {
+  display: block;
+  grid-row: 1 / span 2;
+  width: 42px;
+  height: 42px;
+  margin: 2px 0 0;
+  background: var(--robe-dark, #2B44A8);
+  box-shadow: 0 0 0 3px #F1F3F5, 0 0 0 6px #0B0E1C;
+  image-rendering: pixelated;
+}
+.wizard-say.is-fancy .wizard-say__name {
+  display: block;
+  margin: 0 0 3px;
+  color: var(--robe-light, #99E9F2);
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+}
+.wizard-say.is-fancy .wizard-say__text { grid-column: 2; }
+.wizard-say.is-fancy .wizard-say__more {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  width: 0;
+  height: 0;
+  border: 5px solid transparent;
+  border-top: 6px solid #F1F3F5;
+  border-bottom: 0;
+}
+.wizard-say.is-fancy.is-done .wizard-say__more { display: block; animation: say-more 0.6s steps(2) infinite; }
+.wizard-say.is-fancy::after { /* a pixel pointer, joined onto the frame's white line */
+  left: var(--tail, 50%);
+  bottom: -9px;
+  width: 21px;
+  height: 12px;
+  border: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%230B0E1C' d='M0 0h7v1H0zM1 1h5v1H1zM2 2h3v1H2zM3 3h1v1H3z'/%3E%3Cpath fill='%23F1F3F5' d='M1 0h5v1H1zM2 1h3v1H2zM3 2h1v1H3z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  transform: translateX(-50%);
+}
+.wizard-say.is-fancy.is-below::after { top: -9px; bottom: auto; transform: translateX(-50%) scaleY(-1); }
+@keyframes say-more { 50% { transform: translateY(2px); } }
+@keyframes say-pop { from { opacity: 0; transform: scale(0.85); } }
+@keyframes say-caret { 50% { opacity: 0; } }
 .field__intro {
   position: relative;
   z-index: 2;

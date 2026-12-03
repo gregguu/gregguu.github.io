@@ -3,6 +3,7 @@ layout: default
 body_class: home
 scripts:
   - /assets/js/field.js
+  - /assets/js/wizard.js
 ---
 {% assign profile = site.data.profile %}
 {% assign projects = site.projects | sort: 'order' %}
@@ -40,6 +41,14 @@ scripts:
     <span>Score <b data-score>0</b></span>
     <span>Best <b data-best>0</b></span>
   </div>
+  <div class="wizard-say" data-wizard-say hidden>
+    <canvas class="wizard-say__face" width="14" height="14" aria-hidden="true"></canvas>
+    <p class="wizard-say__name" aria-hidden="true"></p>
+    <p class="wizard-say__text" aria-hidden="true"></p>
+    <span class="wizard-say__more" aria-hidden="true"></span>
+    <p class="visually-hidden" role="status" data-wizard-read></p>
+  </div>
+  <script type="application/json" data-wizard-tips>{{ site.data.wizard | jsonify }}</script>
   <p class="field__hint" data-hint>
     <span class="field__hint-mouse">Click an asteroid to blast it open. Move the mouse or press <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to fly.</span>
     <span class="field__hint-touch">Tap an asteroid to blast it open, or anywhere to fly.</span>

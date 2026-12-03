@@ -1,0 +1,30 @@
+# The wizard on the home page (assets/js/wizard.js).
+#
+# Now and then a wizard in a random colour wanders across the game. Fly into
+# him with the ship and he stops, types out a tip about one of the site's
+# secrets, then runs off. Each time he gives a tip for a secret he hasn't
+# told you yet, until he's told them all.
+#
+# To add a secret: add an entry with a short id and one or more tips (he
+# picks one of them at random). Keep each tip to a sentence or two, he
+# types it out letter by letter.
+
+- id: lost
+  tips:
+    - "Seek out a page that does not exist, young pilot, and watch the glass give way."
+    - "Even a wrong address leads somewhere. Type a page that isn't there and see what breaks."
+
+- id: mining
+  tips:
+    - "Every page but this one is built of blocks. Hold your click on an empty spot, and dig."
+    - "Away from this sky, the pages are made of blocks. Press and hold on empty space to mine one."
+
+- id: secret
+  tips:
+    - "At the bottom of every page a faint >_ waits. Press it. Five tales live there, some rarer than others."
+    - "Look past the last line of any page for a dim >_. Click it, and trouble finds you."
+
+- id: shuriken
+  tips:
+    - "Flip day into night with the switch up top, and a spinning blade cuts the sky in two."
+    - "The little sky switch in the corner hides a thrown star. Change the light and watch."
