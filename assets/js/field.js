@@ -391,21 +391,18 @@
           swirl: (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 18), k: 0 };
       });
       breaks.push({ x: p.x, y: p.y, r: p.r, rot: p.rot, art: p.art, points: p.points, cracks: p.cracks, shards: shards, t: 0,
-        tx: to.x - p.x, ty: to.y - p.y, met: false, p: p });
+        tx: to.x - p.x, ty: to.y - p.y, cw: to.w, ch: to.h, met: false, p: p });
       rings.push({ x: p.x, y: p.y, r: p.r * 0.6, life: 0.35, max: 0.35, speed: 300, color: C.shot, width: fancy() ? 4 : 3 });
       burst(p.x, p.y, C.edge, 22);
       p.hidden = true; // the rock itself is now in pieces
       p.el.classList.add("is-breaking");
     }
 
-    // the pieces meet: a flash, a ring, and the card pops out of the light
+    // the pieces meet in a point of light, and the card forms out of it (the
+    // canvas draws its glowing edges, the CSS opens the card between them)
     function meet(b) {
       b.met = true;
-      var x = b.x + b.tx, y = b.y + b.ty;
-      shake(7, 0.25);
-      rings.push({ x: x, y: y, r: b.r * 0.4, life: 0.5, max: 0.5, speed: 420, color: C.shot, width: fancy() ? 4 : 3 });
-      burst(x, y, C.shot, 30);
-      sfx("power");
+      sfx("sparkle");
       openCard(b.p, true);
     }
 
@@ -434,7 +431,7 @@
           }
         });
         if (!b.met && b.t >= MEET) meet(b);
-        if (b.t > MEET + 0.45) breaks.splice(i, 1);
+        if (b.t > MEET + 0.85) breaks.splice(i, 1);
       }
     }
 
@@ -451,13 +448,21 @@
       if (p.y - halfH < 10) shiftY = 10 + halfH - p.y;
       else if (p.y + halfH > H - 10) shiftY = H - 10 - halfH - p.y;
       p.el.style.setProperty("--shift-y", Math.round(shiftY) + "px");
-      return { x: p.x + Math.round(shift), y: p.y + Math.round(shiftY) };
+      return { x: p.x + Math.round(shift), y: p.y + Math.round(shiftY), w: card.offsetWidth, h: card.offsetHeight };
     }
 
     function openCard(p, animated) {
       if (!animated) placeCard(p);
       p.open = true;
       p.el.classList.toggle("is-bursting", !!animated);
+      if (animated) {
+        var formed = function (e) {
+          if (e.animationName !== "card-form") return;
+          p.el.classList.remove("is-bursting");
+          p.el.removeEventListener("animationend", formed);
+        };
+        p.el.addEventListener("animationend", formed);
+      }
       p.el.classList.add("is-open");
       focusCard(p);
       var clip = p.el.querySelector("video[data-clip]");
@@ -556,14 +561,69 @@
       ship.triple = 0;
     }
 
+    // A new ship warps in: a small portal opens on its spot, light gathers, the
+    // ship builds up out of it (pixel by pixel in detailed graphics, scanned in
+    // from the bottom in simple graphics), then a shield pulse and the portal closes.
+    // With the Animations switch off (or reduced motion) it just flies in, blinking.
+    var RS_BUILD0 = 0.22, RS_BUILT = 0.8, RS_DONE = 1.1;
+    function easeOutBack(k) { var c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); }
     function respawnShip() {
       ship.state = "respawn";
       ship.timer = 0;
       ship.x = W * 0.5;
+      setHull(HULL);
+      ship.fx = !calm && animOn();
+      if (ship.fx) {
+        ship.y = shipHome();
+        ship.angle = 0;
+        ship.hurt = 0;
+        ship.built = false;
+        ship.bits = fancy() ? shipBits() : null;
+        gameSfx("portalOpen", { gain: 0.5 });
+        return;
+      }
       ship.fromY = H + 50;
       ship.y = ship.fromY;
       ship.hurt = 2.4; // blinks, and can't be hit, while it settles in
-      setHull(HULL);
+    }
+
+    // the ship's picture cut into small squares, each starting somewhere around
+    // the portal and flying into its place
+    function shipBits() {
+      var sp = window.ggArt.ship(), W0 = 42, H0 = 42 * sp.h / sp.w, cell = 6, bits = [];
+      var g = sp.c.getContext("2d"), data = g.getImageData(0, 0, sp.c.width, sp.c.height).data, k = sp.c.width / W0;
+      for (var y = 0; y < H0; y += cell) for (var x = 0; x < W0; x += cell) {
+        var sx = Math.floor(x * k), sy = Math.floor(y * k), sw = Math.ceil(Math.min(cell, W0 - x) * k), sh = Math.ceil(Math.min(cell, H0 - y) * k), seen = false;
+        for (var j = sy; j < sy + sh && !seen; j += 2) for (var i = sx; i < sx + sw; i += 2) if (data[(j * sp.c.width + i) * 4 + 3] > 20) { seen = true; break; }
+        if (!seen) continue;
+        var a = Math.random() * Math.PI * 2, d = 45 + Math.random() * 60;
+        bits.push({ sp: sp, sx: sx, sy: sy, sw: sw, sh: sh, x: x - W0 / 2, y: y - H0 / 2, w: Math.min(cell, W0 - x), h: Math.min(cell, H0 - y),
+          fx: Math.cos(a) * d, fy: Math.sin(a) * d, at: RS_BUILD0 + Math.random() * 0.32, dur: 0.24 + Math.random() * 0.1 });
+      }
+      return bits;
+    }
+
+    // light gathering into the portal, then the finished ship's shield pulse
+    function updateRespawn(dt) {
+      ship.timer += dt;
+      var t = ship.timer;
+      if (t < RS_BUILT && Math.random() < dt * 40) {
+        var a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 30, life = 0.3 + Math.random() * 0.15;
+        sparks.push({ x: ship.x + Math.cos(a) * d, y: ship.y + Math.sin(a) * d, vx: -Math.cos(a) * d / life, vy: -Math.sin(a) * d / life,
+          life: life, color: Math.random() < 0.5 ? C.cockpit : C.shield });
+      }
+      if (!ship.built && t >= RS_BUILT) {
+        ship.built = true;
+        gameSfx("respawn");
+        rings.push({ x: ship.x, y: ship.y, r: 12, life: 0.45, max: 0.45, speed: 110, width: 2.5, color: C.shield });
+        burst(ship.x, ship.y, C.shield, 12);
+      }
+      if (t >= RS_DONE) {
+        ship.state = "alive";
+        ship.fx = false;
+        ship.bits = null;
+        ship.hurt = 1.4; // a short blink while it can't be hit yet
+      }
     }
 
     function puff(x, y, kind, power) {
@@ -591,6 +651,8 @@
         if (ship.timer <= 0) respawnShip();
       } else if (ship.state === "landing") {
         updateLanding(dt);
+      } else if (ship.state === "respawn" && ship.fx) {
+        updateRespawn(dt);
       } else if (ship.state === "respawn") {
         ship.timer += dt;
         var k = Math.min(1, ship.timer / 0.8);
@@ -959,6 +1021,39 @@
       ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
+    // The card forming: the point of light stretches into a line as wide as the
+    // card, then the line splits into the card's top and bottom edges, which open
+    // apart. Glints catch the corners once it's whole. Timed with the CSS above.
+    function formCard(b, cx, cy, dark) {
+      var ft = b.t - MEET;
+      if (ft > 0.85) return;
+      var k1 = Math.min(1, ft / 0.2), k2 = Math.max(0, Math.min(1, (ft - 0.2) / 0.35));
+      var lw = b.cw * (1 - Math.pow(1 - k1, 3)), half = (b.ch / 2) * (1 - Math.pow(1 - k2, 3));
+      var a = ft < 0.55 ? 1 : Math.max(0, 1 - (ft - 0.55) / 0.25);
+      ctx.save();
+      if (dark) ctx.globalCompositeOperation = "lighter";
+      ctx.shadowColor = dark ? "rgba(255,214,150,0.95)" : "rgba(242,163,58,0.9)";
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = dark ? "rgba(255,248,230," + a + ")" : "rgba(242,163,58," + a + ")";
+      ctx.fillRect(Math.round(cx - lw / 2), Math.round(cy - half - 1.5), Math.round(lw), 3);
+      if (half > 1) {
+        ctx.fillRect(Math.round(cx - lw / 2), Math.round(cy + half - 1.5), Math.round(lw), 3);
+        ctx.globalAlpha = 0.6;
+        ctx.fillRect(Math.round(cx - lw / 2 - 1), Math.round(cy - half), 2, Math.round(half * 2));
+        ctx.fillRect(Math.round(cx + lw / 2 - 1), Math.round(cy - half), 2, Math.round(half * 2));
+        ctx.globalAlpha = 1;
+      }
+      // the four corners glint as it finishes
+      var g = Math.max(0, Math.min(1, (ft - 0.45) / 0.15)) * Math.max(0, 1 - (ft - 0.6) / 0.25);
+      if (g > 0) [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c, i) {
+        var gx = cx + c[0] * b.cw / 2, gy = cy + c[1] * b.ch / 2, len = (6 + 7 * g) * (i % 2 ? 0.8 : 1);
+        ctx.globalAlpha = g;
+        ctx.fillRect(Math.round(gx - len), Math.round(gy - 1), Math.round(len * 2), 2);
+        ctx.fillRect(Math.round(gx - 1), Math.round(gy - len), 2, Math.round(len * 2));
+      });
+      ctx.restore();
+    }
+
     function drawBreaks(art) {
       var dark = document.documentElement.getAttribute("data-theme") === "dark";
       breaks.forEach(function (b) {
@@ -966,9 +1061,9 @@
         var mx = b.x + b.tx, my = b.y + b.ty;
         // a quick flash where it broke, then light gathering where the pieces will meet
         glowAt(b.x, b.y, b.r * (0.6 + 1.2 * Math.min(1, b.t / 0.2)), Math.max(0, 1 - b.t / 0.2), dark);
-        var gather = b.t < OUT ? 0 : b.t < MEET ? Math.pow((b.t - OUT) / (MEET - OUT), 2) : Math.max(0, 1 - (b.t - MEET) / 0.4);
-        glowAt(mx, my, b.r * (b.t < MEET ? 0.4 + 0.9 * gather : 1.3 + 1.6 * (1 - gather)), gather, dark);
-        if (b.t >= MEET) return; // the pieces have become the card
+        var gather = b.t < OUT ? 0 : b.t < MEET ? Math.pow((b.t - OUT) / (MEET - OUT), 2) : Math.max(0, 1 - (b.t - MEET) / 0.18);
+        glowAt(mx, my, b.r * (b.t < MEET ? 0.4 + 0.9 * gather : 0.9), gather, dark);
+        if (b.t >= MEET) { formCard(b, mx, my, dark); return; } // the pieces have become the card
         var R = b.r * 1.4;
         b.shards.forEach(function (sh) {
           var scale = 1 - 0.72 * sh.k, hot = Math.max(Math.max(0, 1 - b.t / 0.3), sh.k);
@@ -1180,13 +1275,75 @@
       ctx.restore();
     }
 
+    function drawRespawnBack(s, t) {
+      var K = window.ggWarpKit, dark = document.documentElement.getAttribute("data-theme") === "dark";
+      var open = t < 0.3 ? easeOutBack(t / 0.3) : t < RS_BUILT ? 1 : Math.max(0, 1 - (t - RS_BUILT) / (RS_DONE - RS_BUILT));
+      if (K && open > 0) K.drawPortal(ctx, s.x, s.y + 2, 27 * open, t * 7, dark, false);
+    }
+    function drawRespawnFront(s, t) {
+      var dark = document.documentElement.getAttribute("data-theme") === "dark";
+      if (!s.bits && t >= RS_BUILD0 && t < RS_BUILT) { // simple graphics: the line scanning the ship in
+        var k = (t - RS_BUILD0) / (RS_BUILT - RS_BUILD0), y = s.y + 20 - 46 * k;
+        ctx.save();
+        ctx.shadowColor = C.cockpit;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = C.cockpit;
+        ctx.fillRect(s.x - 20, y - 1, 40, 2);
+        ctx.restore();
+      }
+      var fl = t >= RS_BUILT ? Math.max(0, 1 - (t - RS_BUILT) / 0.25) : 0; // a flash as it's finished
+      if (fl > 0) {
+        ctx.save();
+        if (dark) ctx.globalCompositeOperation = "lighter";
+        var g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, 34);
+        g.addColorStop(0, "rgba(235,250,255," + 0.85 * fl + ")");
+        g.addColorStop(1, "rgba(110,220,255,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(s.x, s.y, 34, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+    function drawBits(s, t) {
+      var dark = document.documentElement.getAttribute("data-theme") === "dark";
+      s.bits.forEach(function (b) {
+        var k = Math.max(0, Math.min(1, (t - b.at) / b.dur));
+        if (k <= 0) return;
+        var e = 1 - Math.pow(1 - k, 3), x = b.x + b.fx * (1 - e), y = b.y + b.fy * (1 - e);
+        ctx.globalAlpha = Math.min(1, k * 2);
+        ctx.drawImage(b.sp.c, b.sx, b.sy, b.sw, b.sh, x, y, b.w, b.h);
+        if (k < 1) { // each square glows white-hot until it lands
+          ctx.globalAlpha = (1 - k) * 0.9;
+          ctx.fillStyle = dark ? "#EAFBFF" : "#2E7FE0";
+          ctx.fillRect(x, y, b.w, b.h);
+        }
+      });
+      ctx.globalAlpha = 1;
+    }
+
     function drawShip() {
       var s = ship;
       if (s.state === "dead") return;
+      var rs = s.state === "respawn" && s.fx ? s.timer : -1; // warping in
+      if (rs >= 0) {
+        drawRespawnBack(s, rs);
+        if (rs < RS_BUILD0) return;
+        if (rs < RS_BUILT && s.bits) { // detailed graphics: the squares flying into place
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          drawBits(s, rs);
+          ctx.restore();
+          drawRespawnFront(s, rs);
+          return;
+        }
+      }
       if (s.hurt > 0 && Math.floor(s.hurt * 10) % 2 === 0) return;
       ctx.save();
       ctx.translate(s.x, s.y);
       if (s.angle) ctx.rotate(s.angle);
+      if (rs >= RS_BUILD0 && rs < RS_BUILT) { // simple graphics: scanned in from the bottom up
+        var sk = (rs - RS_BUILD0) / (RS_BUILT - RS_BUILD0);
+        ctx.beginPath(); ctx.rect(-30, 20 - 46 * sk, 60, 46 * sk + 4); ctx.clip();
+      }
       if (s.state === "burning") ctx.globalAlpha = 0.6 + Math.random() * 0.4;
       if (fancy()) {
         var art = window.ggArt, boost = s.state === "landing" && land ? 1 + 1.6 * Math.max(0, 1 - land.t / 0.7) : 1;
@@ -1212,6 +1369,7 @@
           ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke();
         }
         ctx.restore();
+        if (rs >= 0) drawRespawnFront(s, rs);
         return;
       }
       if (muzzle > 0) {
@@ -1238,6 +1396,7 @@
         ctx.globalAlpha = 1;
       }
       ctx.restore();
+      if (rs >= 0) drawRespawnFront(s, rs);
     }
 
     function drawDrop(d) {
