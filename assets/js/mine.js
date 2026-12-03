@@ -30,7 +30,7 @@
   var MAX_HOLES = 48;
   var TX = 16;            // texels across one block
   var TAU = Math.PI * 2;
-  var SKIP = "a, button, input, textarea, select, label, summary, video, iframe, dialog, [role='button'], [role='switch'], [contenteditable], [data-field]";
+  var SKIP = "a, button, input, textarea, select, label, summary, video, iframe, dialog, [role='button'], [role='switch'], [contenteditable], [data-field], .cozy, .dog";
 
   var COL = {
     dark: {

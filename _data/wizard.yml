@@ -62,6 +62,16 @@
     - "Blast enough rocks to pass nine thousand points, and feel the power."
     - "Score over nine thousand in this sky and something wonderful happens."
 
+- id: dog
+  tips:
+    - "A black hound wanders these pages now and then. Be quick: catch him, and he'll show you where he sleeps."
+    - "Keep an eye on the bottom of the page. A black dog trots by sometimes. He doesn't wait."
+
+- id: cozy
+  tips:
+    - "In the dog's room, nine things answer a touch. Find them all and he'll dance for you."
+    - "The cozy room keeps its own clock: yours. Visit by night and the candles are lit."
+
 - id: night
   hours: [0, 5]
   tips:

@@ -169,7 +169,10 @@
     hello: function () { line("Hi! Type help to see what I can do."); },
     coffee: function () { slowly([["Brewing...", "dim"], ["Brewing...", "dim"], ["Coffee ready. Back to coding.", "ok"]], 500); },
     wizard: function () { line("He's on the home page. Fly into him, if you can catch him."); },
-    dog: function () { line("Woof. He shows up when he wants to. Be quick."); },
+    dog: function () {
+      line("Woof. He shows up when he wants to. Be quick.");
+      if (window.ggDog) setTimeout(function () { close(); window.ggDog.come(); }, 900);
+    },
     man: function (args) { line(args[0] ? "No manual entry for " + args[0] + ". Try help." : "What manual page do you want?"); },
     uptime: function () { line("up 10+ years, 1 user, load average: coffee, coffee, coffee"); }
   };
