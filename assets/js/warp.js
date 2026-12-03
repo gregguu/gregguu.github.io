@@ -355,8 +355,10 @@
     var px = box.left + box.width / 2, py = box.top + box.height / 2;
     var R = clamp(Math.max(box.width, box.height) * 0.9, 52, 110);
 
-    // Start from the home page ship if there is one, else fly in from below
-    var start = typeof window.ggShipPosition === "function" ? window.ggShipPosition() : null;
+    // Start from the home page ship, or the ship following the pointer (cursor.js),
+    // else fly in from below
+    var start = typeof window.ggShipPosition === "function" ? window.ggShipPosition()
+      : window.ggCursorShip ? window.ggCursorShip.take() : null;
     var sx = start ? start.x : W / 2, sy = start ? start.y : H + 40;
 
     var path = spiralPath(px, py, sx, sy, W, H);
@@ -616,11 +618,13 @@
       if (fly >= 1 && target && !landed) {
         landed = true;
         if (eng) eng.stop(0.25);
-        if (target.home && typeof window.ggShipLand === "function") {
+        var handTo = target.home && typeof window.ggShipLand === "function" ? window.ggShipLand
+          : target.cursor && window.ggCursorShip ? window.ggCursorShip.land : null;
+        if (handTo) {
           var back = outPath(0.01);
           var spd = Math.hypot(target.x - back.x, target.y - back.y) / 0.01 * (2.2 / 1.3); // speed at the end of the curve
           var dir = Math.atan2(target.y - back.y, target.x - back.x);
-          window.ggShipLand({ x: target.x, y: target.y, angle: dir, vx: Math.cos(dir) * spd, vy: Math.sin(dir) * spd });
+          handTo({ x: target.x, y: target.y, angle: dir, vx: Math.cos(dir) * spd, vy: Math.sin(dir) * spd });
         }
       }
       if (landed && trail.length) {
@@ -630,7 +634,10 @@
       if (t >= 0.85 && fly < 1) {
         if (!target) {
           var home = typeof window.ggShipPosition === "function" ? window.ggShipPosition() : null;
-          target = home ? { x: home.x, y: home.y, home: true } : { x: px + (px > W / 2 ? -1 : 1) * W * 0.22, y: H + 70 };
+          var by = !home && window.ggCursorShip && window.ggCursorShip.active() ? window.ggCursorShip.spot() : null;
+          target = home ? { x: home.x, y: home.y, home: true }
+            : by ? { x: by.x, y: by.y, cursor: true } // it becomes the ship that follows the pointer
+            : { x: px + (px > W / 2 ? -1 : 1) * W * 0.22, y: H + 70 };
           outPath = spiralPath(px, py, target.x, target.y, W, H);
         }
         var u = Math.pow(fly, 2.2); // slow out of the light, then picks up speed
