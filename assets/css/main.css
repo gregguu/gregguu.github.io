@@ -1044,7 +1044,14 @@ kbd {
    the header. While you dig, nothing gets selected. */
 .mine-fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
 .is-mining, .is-mining * { -webkit-user-select: none; user-select: none; }
-.mine-pending [data-mine-wall] { visibility: hidden; }
+/* The 404's screen cracking: the page jolts with each crack */
+@keyframes screen-hit {
+  0% { transform: translate(0, 0); }
+  35% { transform: translate(calc(var(--hit, 1) * -1px), calc(var(--hit, 1) * 1px)); }
+  70% { transform: translate(calc(var(--hit, 1) * 1px), calc(var(--hit, 1) * -0.5px)); }
+  100% { transform: translate(0, 0); }
+}
+#main.is-hit { animation: screen-hit 0.16s steps(3, end); }
 
 /* ---------- Footer ---------- */
 

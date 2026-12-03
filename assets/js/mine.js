@@ -4,8 +4,9 @@
  * into bits and drops a small cube that flies back to you. The hole fills back
  * in after a few seconds. Keep holding and drag to dig the next block.
  *
- * On the 404 page the screen starts buried under blocks, and they get mined
- * away from the message outward, showing the way home.
+ * On the 404 page the screen itself cracks: a hit lands next to the message
+ * and jagged cracks spread out across the glass in slow steps, the page jolts
+ * with each one, and at the end a few chips of screen fall out.
  *
  * Cracks, blocks and textures are all drawn here. Pixel textures in detailed
  * graphics, flat shapes in simple. Off with the Animations switch or reduced
@@ -15,8 +16,9 @@
   "use strict";
 
   var HOLD = 0.16;        // a press this long starts mining (a click doesn't)
-  var BREAK = 0.7;        // seconds to break a block of page
-  var WALL_BREAK = 0.3;   // the 404 wall is softer
+  var BREAK = 1.25;       // seconds to break a block of page
+  var CRACK_START = 0.6, CRACK_STEP = 0.32; // the 404's cracks: when they start, and each step after
+  var STAGES = 10;        // the cracks spread in this many steps
   var HEAL = 7;           // seconds before a hole fills back in
   var MAX_HOLES = 48;
   var TX = 16;            // texels across one block
@@ -25,14 +27,16 @@
 
   var COL = {
     dark: {
-      hole: ["#151D31", "#1D2742", "#26324F", "#303D5F"], shadow: "#03050B", lip: "#4A5A84", ore: ["#93A8FF", "#CBD5FF"],
-      wall: ["#253049", "#2C3854", "#33405F", "#3B496B"], edgeLo: "#161E31", edgeHi: "#4C5C84",
-      crack: "rgba(0,2,8,0.95)", crackHi: "rgba(200,215,255,0.5)", outline: "rgba(228,233,242,0.65)", hurt: "rgba(0,0,0,0.22)"
+      hole: ["#1A1E26", "#22272F", "#2A303A", "#343A45"], shadow: "#05060A", lip: "#4E5566", ore: ["#93A8FF", "#CBD5FF"],
+      gone: "#020307",
+      page: { core: "rgba(0,0,0,0.92)", chip: "rgba(0,0,0,0.5)", hi: "rgba(175,195,245,0.45)" },
+      outline: "rgba(228,233,242,0.65)", hurt: "rgba(0,0,0,0.22)"
     },
     light: {
-      hole: ["#7D879A", "#8B95A8", "#98A2B4", "#A6AFC0"], shadow: "#566074", lip: "#C9CFDA", ore: ["#2747C9", "#6C86EE"],
-      wall: ["#B6BECC", "#C1C8D4", "#CBD1DB", "#D5DAE2"], edgeLo: "#8F98AA", edgeHi: "#E9ECF1",
-      crack: "rgba(16,22,38,0.88)", crackHi: "rgba(255,255,255,0.65)", outline: "rgba(26,34,53,0.55)", hurt: "rgba(26,34,53,0.12)"
+      hole: ["#5F6571", "#6C727E", "#79808C", "#878D99"], shadow: "#3A3F49", lip: "#C9CFDA", ore: ["#2747C9", "#6C86EE"],
+      gone: "#1C212C",
+      page: { core: "rgba(30,36,50,0.9)", chip: "rgba(30,36,50,0.42)", hi: "rgba(255,255,255,0.75)" },
+      outline: "rgba(26,34,53,0.55)", hurt: "rgba(26,34,53,0.12)"
     }
   };
 
@@ -65,27 +69,20 @@
     if (tex[k]) return tex[k];
     var c = document.createElement("canvas");
     c.width = c.height = TX;
-    var g = c.getContext("2d"), R = rnd(9001 + v * 131 + (kind === "wall" ? 7 : 0));
-    var shades = kind === "wall" ? P.wall : P.hole;
-    // blotchy stone: random values, smoothed once, then cut into four shades
-    var n = [], x, y, i;
-    for (i = 0; i < TX * TX; i++) n.push(R());
-    var m = n.map(function (val, j) {
-      var xx = j % TX, yy = (j / TX) | 0, s = val * 2, w = 2;
-      if (xx > 0) { s += n[j - 1]; w++; }
-      if (xx < TX - 1) { s += n[j + 1]; w++; }
-      if (yy > 0) { s += n[j - TX] * 0.5; w += 0.5; }
-      return s / w;
-    });
-    for (y = 0; y < TX; y++) for (x = 0; x < TX; x++) {
-      var val = m[y * TX + x];
-      g.fillStyle = shades[val < 0.38 ? 0 : val < 0.5 ? 1 : val < 0.62 ? 2 : 3];
-      g.fillRect(x, y, 1, 1);
+    var g = c.getContext("2d"), R = rnd(9001 + v * 131), shades = P.hole, i;
+    g.fillStyle = shades[1];
+    g.fillRect(0, 0, TX, TX);
+    // rough stone: little slabs of lighter and darker grey, wider than tall
+    for (i = 0; i < 26; i++) {
+      var w = 2 + ((R() * 3) | 0), h = 1 + (R() < 0.35 ? 1 : 0), r = R();
+      g.fillStyle = shades[r < 0.3 ? 0 : r < 0.75 ? 2 : 3];
+      g.fillRect((R() * TX) | 0, (R() * TX) | 0, w, h);
     }
-    if (kind === "wall") { // a bevel, so each block reads as its own block
-      g.fillStyle = P.edgeHi; g.fillRect(0, 0, TX, 1); g.fillRect(0, 0, 1, TX);
-      g.fillStyle = P.edgeLo; g.fillRect(0, TX - 1, TX, 1); g.fillRect(TX - 1, 0, 1, TX);
-    } else { // a pit: shadow under the top and left lips, a bit of light at the far side
+    for (i = 0; i < 14; i++) { // and specks
+      g.fillStyle = shades[R() < 0.5 ? 0 : 3];
+      g.fillRect((R() * TX) | 0, (R() * TX) | 0, 1, 1);
+    }
+    { // a pit: shadow under the top and left lips, a bit of light at the far side
       g.globalAlpha = 0.75; g.fillStyle = P.shadow;
       g.fillRect(0, 0, TX, 2); g.fillRect(0, 0, 2, TX);
       g.globalAlpha = 0.4; g.fillRect(0, 2, TX, 1); g.fillRect(2, 0, 1, TX);
@@ -103,38 +100,174 @@
     return c;
   }
 
-  // the cracks of one block: a few branches spreading out from near the middle,
-  // each texel tagged with how far along (0..1) it appears
+  // The cracks of one block, as a 16 x 16 map: each texel gets the moment
+  // (0..1) it splits. A few jagged trunks run from near the middle out to the
+  // edges, with branches off them and chipped bits along the way, so the first
+  // steps are a small split in the middle and the last ones cover the block.
   var crackCache = {};
-  function cracks(seed) {
+  function crackMap(seed) {
     if (crackCache[seed]) return crackCache[seed];
-    var R = rnd(seed), cx = 6 + ((R() * 4) | 0), cy = 6 + ((R() * 4) | 0), n = 5 + ((R() * 3) | 0), branches = [];
-    for (var b = 0; b < n; b++) {
-      var a = b / n * TAU + R() * 0.9, x = cx, y = cy, len = 6 + ((R() * 6) | 0), pts = [{ x: cx, y: cy, s: 0 }];
-      for (var i = 1; i <= len; i++) {
-        a += (R() - 0.5) * 1.1;
-        x += Math.cos(a); y += Math.sin(a);
-        var tx = Math.round(x), ty = Math.round(y);
-        if (tx < 1 || ty < 1 || tx > TX - 2 || ty > TX - 2) break;
-        pts.push({ x: tx, y: ty, s: i / len });
-        if (i > 1 && R() < 0.25) { // a little twig off the side
-          var side = R() < 0.5 ? 1 : -1, wx = Math.round(tx - Math.sin(a) * side), wy = Math.round(ty + Math.cos(a) * side);
-          if (wx > 0 && wy > 0 && wx < TX - 1 && wy < TX - 1) pts.push({ x: wx, y: wy, s: i / len + 0.06, twig: true });
-        }
-      }
-      branches.push(pts);
+    var R = rnd(seed), T = [], K = [], i;
+    for (i = 0; i < TX * TX; i++) { T.push(9); K.push(0); }
+    function mark(x, y, t, kind) { // kind 1: the crack itself, 2: a chipped edge
+      if (x < 0 || y < 0 || x >= TX || y >= TX) return;
+      var j = y * TX + x;
+      if (t < T[j]) T[j] = t;
+      if (kind === 1 || !K[j]) K[j] = kind;
     }
-    return (crackCache[seed] = branches);
+    function walk(x, y, a, t0, len, depth) {
+      for (var n = 1; n <= len; n++) {
+        a += (R() - 0.5) * 0.8;
+        var dx = Math.round(Math.cos(a)), dy = Math.round(Math.sin(a));
+        if (R() < 0.35) { if (R() < 0.5) dx = 0; else dy = 0; } // square steps, so it stays jagged
+        if (!dx && !dy) dx = Math.cos(a) > 0 ? 1 : -1;
+        x += dx; y += dy;
+        if (x < 0 || y < 0 || x >= TX || y >= TX) return;
+        var t = t0 + (n / len) * (0.92 - t0);
+        mark(x, y, t, 1);
+        if (depth === 0 && n < len * 0.55 && R() < 0.4) mark(x + (dy ? 1 : 0), y + (dx ? 1 : 0), t + 0.03, 1); // wider near the middle
+        if (R() < 0.4) mark(x + (R() < 0.5 ? 1 : -1), y + (R() < 0.5 ? 1 : -1), t + 0.07, 2);
+        if (depth < 2 && n > 1 && R() < 0.24) walk(x, y, a + (R() < 0.5 ? 1 : -1) * (0.9 + R() * 0.7), t, Math.max(3, ((len - n) * (0.5 + R() * 0.4)) | 0), depth + 1);
+      }
+    }
+    var cx = 7 + ((R() * 2) | 0), cy = 7 + ((R() * 2) | 0), trunks = 3 + ((R() * 2) | 0);
+    mark(cx, cy, 0, 1);
+    for (i = 0; i < trunks; i++) walk(cx, cy, i / trunks * TAU + R() * 0.9, 0.04, 9 + ((R() * 4) | 0), 0);
+    return (crackCache[seed] = { T: T, K: K });
+  }
+  // one step of the cracks, drawn once and kept
+  var crackImgs = {}, crackCount = 0;
+  function crackImage(seed, stage, cols, key) {
+    var k = seed + ":" + stage + key;
+    if (crackImgs[k]) return crackImgs[k];
+    if (crackCount > 4000) { crackImgs = {}; crackCount = 0; }
+    var m = crackMap(seed), c = document.createElement("canvas");
+    c.width = c.height = TX;
+    var g = c.getContext("2d"), lim = stage / STAGES + 0.001, x, y, j;
+    for (y = 0; y < TX; y++) for (x = 0; x < TX; x++) { // light catching the lower edge of each split
+      j = y * TX + x;
+      if (m.K[j] === 1 && m.T[j] <= lim && y + 1 < TX && !(m.K[j + TX] && m.T[j + TX] <= lim)) { g.fillStyle = cols.hi; g.fillRect(x, y + 1, 1, 1); }
+    }
+    for (y = 0; y < TX; y++) for (x = 0; x < TX; x++) {
+      j = y * TX + x;
+      if (!m.K[j] || m.T[j] > lim) continue;
+      g.clearRect(x, y, 1, 1);
+      g.fillStyle = m.K[j] === 1 ? cols.core : cols.chip;
+      g.fillRect(x, y, 1, 1);
+    }
+    crackImgs[k] = c; crackCount++;
+    return c;
+  }
+
+  // ---------- the 404's cracked screen ----------
+  // One big crack map over the whole screen, in chunky texels. Each texel gets
+  // the moment (0..1) it splits: jagged trunks run from the hit out to the
+  // edges, with branches, chips and a broken ring around the hit. A few chips
+  // of glass fall out at the very end (kept off the message).
+  function screenMap(cols, rows, hx, hy, keep, seed) {
+    var R = rnd(seed), N = cols * rows, T = new Float32Array(N), K = new Uint8Array(N), i;
+    for (i = 0; i < N; i++) T[i] = 9;
+    var reach = 1.05 * Math.max(Math.hypot(hx, hy), Math.hypot(cols - hx, hy), Math.hypot(hx, rows - hy), Math.hypot(cols - hx, rows - hy));
+    function mark(x, y, t, k) {
+      if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+      var j = y * cols + x;
+      t = Math.min(1, t);
+      if (t < T[j]) T[j] = t;
+      if (k === 1 || !K[j]) K[j] = k;
+    }
+    function inKeep(x, y) { return keepsHave(keep, x, y); }
+    function walk(x, y, a, d, depth, len) {
+      var aim = a;
+      for (var n = 0; n < len; n++) {
+        a += (R() - 0.5) * 0.6 + (aim - a) * 0.06; // wobbles, but keeps heading out
+        if (d > reach * 1.25) return;
+        var dx = Math.round(Math.cos(a)), dy = Math.round(Math.sin(a));
+        if (R() < 0.3) { if (R() < 0.5) dx = 0; else dy = 0; } // square steps keep it jagged
+        if (!dx && !dy) dx = Math.cos(a) > 0 ? 1 : -1;
+        x += dx; y += dy;
+        if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+        d += 1;
+        var t = d / reach;
+        mark(x, y, t, 1);
+        var clear = !inKeep(x, y); // over the message: thinner, so it stays readable
+        if (clear && d < 16 && R() < 0.6) mark(x + (dy ? 1 : 0), y + (dx ? 1 : 0), t, 1); // wider near the hit
+        if (clear && R() < 0.16) mark(x + (R() < 0.5 ? 1 : -1), y + (R() < 0.5 ? 1 : -1), t + 0.02, 2);
+        if (depth < 3 && n > 4 && R() < (depth ? 0.03 : 0.045) * (clear ? 1 : 0.4)) walk(x, y, a + (R() < 0.5 ? 1 : -1) * (0.6 + R() * 0.8), d, depth + 1, ((len - n) * (0.3 + R() * 0.35)) | 0);
+      }
+    }
+    for (var oy = -2; oy <= 2; oy++) for (var ox = -2; ox <= 2; ox++) if (ox * ox + oy * oy <= 5 && R() < 0.75) mark(hx + ox, hy + oy, 0, R() < 0.6 ? 1 : 2); // crushed at the hit
+    var trunks = 7 + ((R() * 3) | 0);
+    for (i = 0; i < trunks; i++) walk(hx, hy, i / trunks * TAU + (R() - 0.5) * 0.6, 0, 0, (reach * 1.3) | 0);
+    for (i = 0; i < 3; i++) { // pieces of a ring around the hit
+      var r = 6 + R() * 6, a0 = R() * TAU, span = 0.8 + R() * 1.4;
+      for (var a = a0; a < a0 + span; a += 0.6 / r) mark(Math.round(hx + Math.cos(a) * r), Math.round(hy + Math.sin(a) * r * 0.9), r / reach + 0.03, 1);
+    }
+    // chips of glass that fall out at the end, where the cracks are, never on the message
+    var chips = [], cand = [];
+    for (i = 0; i < N; i++) {
+      if (K[i] !== 1 || T[i] < 0.25 || T[i] > 0.95) continue;
+      var cx = i % cols, cy = (i / cols) | 0;
+      if (inKeep(cx, cy)) continue;
+      cand.push(i);
+    }
+    for (var c = 0; c < 6 && cand.length; c++) {
+      var at = cand[(R() * cand.length) | 0], px = at % cols, py = (at / cols) | 0, rad = 1.6 + R() * 1.8;
+      chips.push({ x: px, y: py, r: rad });
+      for (var yy = -4; yy <= 4; yy++) for (var xx = -4; xx <= 4; xx++) {
+        var qx = px + xx, qy = py + yy;
+        if (qx < 0 || qy < 0 || qx >= cols || qy >= rows) continue;
+        if (inKeep(qx, qy)) continue;
+        if (Math.hypot(xx, yy * 1.15) <= rad + R() * 0.8) { var q = qy * cols + qx; K[q] = 3; T[q] = 1; }
+      }
+    }
+    return { T: T, K: K, chips: chips };
+  }
+  // areas to keep readable (the message, the footer): cracks there are faint
+  function keepsHave(keeps, x, y) {
+    for (var i = 0; i < keeps.length; i++) { var k = keeps[i]; if (x >= k.x0 && x <= k.x1 && y >= k.y0 && y <= k.y1) return true; }
+    return false;
+  }
+  function keepFade(keeps, x, y) { // 0.3 inside, back to full strength a few texels out
+    var f = 1;
+    for (var i = 0; i < keeps.length; i++) {
+      var k = keeps[i], d = Math.max(k.x0 - x, x - k.x1, k.y0 - y, y - k.y1, 0);
+      f = Math.min(f, d >= 5 ? 1 : 0.3 + 0.7 * (d / 5));
+    }
+    return f;
+  }
+  function rgba(str) {
+    if (str.charAt(0) === "#") { var n = parseInt(str.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255, 255]; }
+    var v = str.match(/[\d.]+/g).map(Number);
+    return [v[0], v[1], v[2], Math.round((v[3] == null ? 1 : v[3]) * 255)];
+  }
+  function screenImage(sc, stage, P) {
+    var key = stage + (dark() ? "d" : "l");
+    if (sc.imgs[key]) return sc.imgs[key];
+    var c = document.createElement("canvas");
+    c.width = sc.cols; c.height = sc.rows;
+    var g = c.getContext("2d"), img = g.createImageData(sc.cols, sc.rows), d = img.data, m = sc.m, cols = sc.cols, N = cols * sc.rows;
+    var core = rgba(P.page.core), chip = rgba(P.page.chip), hi = rgba(P.page.hi), gone = rgba(P.gone), lim = stage / STAGES + 0.001, j;
+    function put(j, col) { d[j * 4] = col[0]; d[j * 4 + 1] = col[1]; d[j * 4 + 2] = col[2]; d[j * 4 + 3] = col[3] * keepFade(sc.keeps, j % cols, (j / cols) | 0); }
+    function shown(j) { return j >= 0 && j < N && m.K[j] && m.T[j] <= lim; }
+    for (j = 0; j < N; j++) { // light on the lower edge of each split, and on the far lip of each hole
+      if (!shown(j) || m.K[j] === 2) continue;
+      if (!shown(j + cols)) put(j + cols, hi);
+      if (m.K[j] === 3 && (j % cols) < cols - 1 && !shown(j + 1)) put(j + 1, hi);
+    }
+    for (j = 0; j < N; j++) if (shown(j)) put(j, m.K[j] === 3 ? gone : m.K[j] === 1 ? core : chip);
+    g.putImageData(img, 0, 0);
+    sc.imgs[key] = c;
+    return c;
   }
 
   // ---------- one page's worth of mining ----------
   function start() {
     if (!motionOK()) return null;
     var hold = mq("(pointer: fine)");
-    var wallEl = document.querySelector("[data-mine-wall]");
+    var screenEl = document.querySelector("[data-screen-crack]");
     var tip = document.querySelector("[data-mine-tip]");
     if (tip && hold) tip.hidden = false;
-    if (!hold && !wallEl) return null;
+    if (!hold && !screenEl) return null;
 
     var cv = document.createElement("canvas"), ctx = cv.getContext("2d"), dpr = 1, W = 0, H = 0;
     cv.className = "mine-fx";
@@ -154,20 +287,13 @@
 
     var CELL = innerWidth < 600 ? 32 : 48;
     var holes = [], bits = [], items = [];
-    var press = null, target = null, mouse = null, wall = null;
+    var press = null, target = null, mouse = null, screen = null;
 
     // ---------- where things are ----------
     function sx() { return window.scrollX || window.pageXOffset || 0; }
     function sy() { return window.scrollY || window.pageYOffset || 0; }
     function headerBottom() { var h = document.querySelector(".site-header"); return h ? h.getBoundingClientRect().bottom : 0; }
     function holeAt(gx, gy) { for (var i = 0; i < holes.length; i++) if (holes[i].gx === gx && holes[i].gy === gy) return holes[i]; return null; }
-    function wallAt(x, y) { // page coordinates
-      if (!wall) return null;
-      var i = Math.floor((x - wall.x0) / wall.C), j = Math.floor((y - wall.y0) / wall.C);
-      if (i < 0 || j < 0 || i >= wall.cols || j >= wall.rows) return null;
-      var c = wall.cells[j * wall.cols + i];
-      return c && !c.done ? c : null;
-    }
     function onText(x, y) {
       var r = null;
       if (document.caretRangeFromPoint) r = document.caretRangeFromPoint(x, y);
@@ -213,28 +339,20 @@
     // ---------- breaking ----------
     function breakBlock(t) {
       var P = pal(), x = t.x + t.C / 2, y = t.y + t.C / 2;
-      if (t.wall) {
-        t.wall.done = true;
-        burst(x, y, t.C, P.wall, 10);
-        sfx("crumble");
-      } else {
-        holes.push({ gx: t.gx, gy: t.gy, x: t.x, y: t.y, C: t.C, age: 0, v: hash(t.gx, t.gy) % 6 });
-        if (holes.length > MAX_HOLES) holes[0].age = Math.max(holes[0].age, HEAL);
-        burst(x, y, t.C, pageColours().concat([P.hole[2]]), 16);
-        items.push({ x: x, y: y, vx: (Math.random() - 0.5) * 120, vy: -220, age: 0, floor: t.y + t.C * 0.8, landed: false });
-        sfx("crumble");
-      }
+      holes.push({ gx: t.gx, gy: t.gy, x: t.x, y: t.y, C: t.C, age: 0, v: hash(t.gx, t.gy) % 6 });
+      if (holes.length > MAX_HOLES) holes[0].age = Math.max(holes[0].age, HEAL);
+      burst(x, y, t.C, pageColours().concat([P.hole[2]]), 16);
+      items.push({ x: x, y: y, vx: (Math.random() - 0.5) * 120, vy: -220, age: 0, floor: t.y + t.C * 0.8 });
+      sfx("crumble");
     }
 
     // ---------- the pointer ----------
     on(document, "pointerdown", function (e) {
       if (!hold || e.button !== 0 || e.pointerType !== "mouse" || blocked()) return;
-      var x = e.clientX, y = e.clientY, overWall = wallAt(x + sx(), y + sy());
+      var x = e.clientX, y = e.clientY;
       if (x >= document.documentElement.clientWidth) return; // the scrollbar
-      if (!overWall) {
-        if (e.target.closest && e.target.closest(SKIP)) return;
-        if (y < headerBottom() || onText(x, y)) return; // pressing on text still selects it
-      }
+      if (e.target.closest && e.target.closest(SKIP)) return;
+      if (y < headerBottom() || onText(x, y)) return; // pressing on text still selects it
       press = { x: x, y: y, t: performance.now(), started: false };
       mouse = { x: x, y: y };
       kick();
@@ -253,24 +371,62 @@
     on(window, "blur", release);
     on(document, "selectstart", function (e) { if (press && press.started) e.preventDefault(); });
     on(document, "contextmenu", function (e) { if (press && press.started) e.preventDefault(); });
-    on(window, "resize", size);
+    on(window, "resize", function () {
+      size();
+      if (screen) { var was = screen; buildScreen(); screen.t = was.t; screen.stage = was.stage; screen.done = was.done; kick(); }
+    });
     on(window, "scroll", kick, { passive: true });
 
-    // ---------- the 404 wall ----------
-    if (wallEl) {
-      var top = headerBottom(), C = innerWidth < 600 ? 48 : 64;
-      var box = wallEl.getBoundingClientRect(), mx = box.left + box.width * 0.3 + sx(), my = box.top + box.height * 0.45 + sy();
-      wall = { C: C, x0: sx(), y0: top + sy(), cols: Math.ceil(innerWidth / C), rows: Math.ceil((innerHeight - top) / C) + 1, cells: [], t: 0 };
-      var far = 1, R0 = rnd(404);
-      for (var j = 0; j < wall.rows; j++) for (var i = 0; i < wall.cols; i++) {
-        var cx = wall.x0 + i * C, cy = wall.y0 + j * C, d = Math.hypot(cx + C / 2 - mx, cy + C / 2 - my);
-        far = Math.max(far, d);
-        wall.cells.push({ x: cx, y: cy, C: C, gx: i, gy: j, d: d, prog: 0, done: false, v: hash(i, j) % 6, seed: hash(i + 99, j + 7), at: 0 });
-      }
-      wall.cells.forEach(function (c) { c.at = 0.5 + (c.d / far) * 2.1 + R0() * 0.35; }); // from the message outward
-      draw();
-      document.documentElement.classList.remove("mine-pending");
+    // ---------- the 404: the screen cracks ----------
+    var main = document.getElementById("main");
+    function buildScreen() {
+      var TS = innerWidth < 600 ? 5 : 6, top = headerBottom();
+      var cols = Math.ceil(innerWidth / TS), rows = Math.ceil((innerHeight - top) / TS) + 1;
+      var box = screenEl.getBoundingClientRect(), wide = Math.min(box.width, 820);
+      var side = box.left + wide + 140 < innerWidth; // the hit lands beside the message if there's room, otherwise under it
+      var hx = Math.round((side ? Math.min(innerWidth - 80, box.left + wide + 90) : innerWidth * 0.6) / TS);
+      var hy = Math.round((side ? box.top + box.height * 0.45 : Math.min(innerHeight - 90, box.bottom + 70)) - top) / TS;
+      hx = Math.max(6, Math.min(cols - 7, hx)); hy = Math.max(6, Math.min(rows - 7, Math.round(hy)));
+      function area(r, pad, w) { return { x0: Math.floor((r.left - pad) / TS), y0: Math.floor((r.top - pad - top) / TS), x1: Math.ceil((r.left + (w || r.width) + pad) / TS), y1: Math.ceil((r.bottom + pad - top) / TS) }; }
+      var keeps = [], foot = document.querySelector(".site-footer");
+      Array.prototype.forEach.call(screenEl.children, function (el) { // each line of the message, as tight as its text
+        if (el.hidden || el.tagName === "SCRIPT") return;
+        var r = document.createRange(); r.selectNodeContents(el);
+        var b = r.getBoundingClientRect();
+        if (b.width) keeps.push(area(b, 8));
+      });
+      if (!keeps.length) keeps.push(area(box, 10, wide));
+      if (foot) keeps.push(area(foot.getBoundingClientRect(), 4));
+      var m = screenMap(cols, rows, hx, hy, keeps, 404 + cols * 7 + rows);
+      var byStage = [];
+      for (var k = 0; k <= STAGES; k++) byStage.push([]);
+      for (var j = 0; j < m.T.length; j++) if (m.K[j] === 1) byStage[Math.min(STAGES, Math.ceil(m.T[j] * STAGES))].push(j);
+      screen = { TS: TS, top: top, cols: cols, rows: rows, m: m, keeps: keeps, byStage: byStage, imgs: {}, t: 0, stage: 0, done: false };
     }
+    function jolt(n) { // the page jumps a little with each crack, more as it goes
+      if (!main) return;
+      main.style.setProperty("--hit", (1 + n * 0.3).toFixed(1));
+      main.classList.remove("is-hit");
+      void main.offsetWidth;
+      main.classList.add("is-hit");
+    }
+    function screenStep(n) {
+      var sc = screen, P = pal(), list = sc.byStage[n] || [], cols = pageColours();
+      for (var i = 0; i < 3 && list.length; i++) { // grit off the new cracks
+        var j = list[(Math.random() * list.length) | 0];
+        bit((j % sc.cols) * sc.TS + sx(), sc.top + ((j / sc.cols) | 0) * sc.TS + sy(), (Math.random() - 0.5) * 80, -30 - Math.random() * 60, cols[1], sc.TS * 0.6, 0.4);
+      }
+      jolt(n);
+      if (n < STAGES) { sfx("split", { gain: 0.6 + n * 0.06 }); return; }
+      sc.done = true;
+      sfx("crumble");
+      sc.m.chips.forEach(function (c) { // the loose chips fall out
+        var x = c.x * sc.TS + sx(), y = sc.top + c.y * sc.TS + sy();
+        for (var b = 0; b < 7; b++) bit(x + (Math.random() - 0.5) * c.r * sc.TS * 2, y + (Math.random() - 0.5) * c.r * sc.TS * 2, (Math.random() - 0.5) * 120, -60 - Math.random() * 120,
+          b % 3 ? cols[0] : P.page.chip, sc.TS * (1 + ((Math.random() * 2) | 0)), 0.8 + Math.random() * 0.4);
+      });
+    }
+    if (screenEl) buildScreen();
 
     // ---------- each frame ----------
     function update(dt, real) {
@@ -282,23 +438,21 @@
       }
       // the block being mined
       if (press && press.started && mouse && !blocked()) {
-        var px = mouse.x + sx(), py = mouse.y + sy(), w = wallAt(px, py), t = null;
-        if (w) t = { key: "w" + w.gx + "," + w.gy, wall: w, x: w.x, y: w.y, C: w.C, seed: w.seed };
-        else if (mouse.y > headerBottom()) {
+        var px = mouse.x + sx(), py = mouse.y + sy(), t = null;
+        if (mouse.y > headerBottom()) {
           var gx = Math.floor(px / CELL), gy = Math.floor(py / CELL);
           if (!holeAt(gx, gy)) t = { key: gx + "," + gy, gx: gx, gy: gy, x: gx * CELL, y: gy * CELL, C: CELL, seed: hash(gx, gy) };
         }
         if (!t) target = null;
         else {
-          if (!target || target.key !== t.key) { target = t; target.prog = t.wall ? t.wall.prog : 0; target.stage = 0; target.dust = 0; }
-          target.prog += dt / (target.wall ? WALL_BREAK * 0.8 : BREAK);
-          if (target.wall) target.wall.prog = Math.max(target.wall.prog, target.prog);
-          var stage = Math.floor(target.prog * 8);
-          if (stage > target.stage) { target.stage = stage; if (stage < 8) sfx("dig"); }
+          if (!target || target.key !== t.key) { target = t; target.prog = 0; target.stage = 0; target.dust = 0; }
+          target.prog += dt / BREAK;
+          var stage = Math.floor(target.prog * STAGES);
+          if (stage > target.stage) { target.stage = stage; if (stage < STAGES) sfx("dig"); }
           target.dust -= dt;
           if (target.dust <= 0) { // dust while you dig
             target.dust = 0.08;
-            var P = pal(), cols = target.wall ? P.wall : pageColours();
+            var cols = pageColours();
             bit(target.x + Math.random() * target.C, target.y + target.C * (0.3 + Math.random() * 0.6), (Math.random() - 0.5) * 90, -60 - Math.random() * 90,
                 cols[(Math.random() * cols.length) | 0], target.C / TX, 0.35);
           }
@@ -306,18 +460,11 @@
         }
       } else target = null;
 
-      // the wall mining itself away
-      if (wall) {
-        wall.t += real; // by the clock, so a slow computer doesn't drag it out
-        var left = 0;
-        wall.cells.forEach(function (c) {
-          if (c.done) return;
-          left++;
-          var p = (wall.t - (c.at - WALL_BREAK)) / WALL_BREAK;
-          if (p > c.prog) c.prog = p;
-          if (c.prog >= 1) breakBlock({ wall: c, x: c.x, y: c.y, C: c.C });
-        });
-        if (!left) wall = null;
+      // the 404's screen cracking, one step at a time (by the clock)
+      if (screen && !screen.done) {
+        screen.t += real;
+        var n = Math.max(0, Math.min(STAGES, Math.floor((screen.t - CRACK_START) / CRACK_STEP) + 1));
+        while (screen.stage < n) { screen.stage++; screenStep(screen.stage); }
       }
 
       // holes fill back in
@@ -348,41 +495,11 @@
       }
     }
 
-    function drawCracks(x, y, C, seed, prog, P, px) {
-      var stage = Math.floor(Math.min(prog, 0.999) * 8) / 8;
+    function drawCracks(x, y, C, seed, prog, P) {
+      var stage = Math.floor(Math.min(prog, 0.999) * STAGES);
       if (stage <= 0) return;
-      ctx.globalAlpha = stage; ctx.fillStyle = P.hurt; ctx.fillRect(x, y, C, C); ctx.globalAlpha = 1; // the block darkens as it gives
-      var t = C / TX, br = cracks(seed);
-      if (px) {
-        br.forEach(function (pts) {
-          pts.forEach(function (p) {
-            if (p.s > stage + 0.01) return;
-            ctx.fillStyle = P.crackHi; ctx.fillRect(x + p.x * t + t, y + p.y * t + t, t, t);
-          });
-        });
-        br.forEach(function (pts) {
-          pts.forEach(function (p) {
-            if (p.s > stage + 0.01) return;
-            ctx.fillStyle = P.crack; ctx.fillRect(x + p.x * t, y + p.y * t, t, t);
-          });
-        });
-      } else {
-        ctx.lineCap = "round"; ctx.lineJoin = "round";
-        [[P.crackHi, 1], [P.crack, 0]].forEach(function (L) {
-          ctx.strokeStyle = L[0]; ctx.lineWidth = Math.max(1.4, t * 0.6);
-          br.forEach(function (pts) {
-            ctx.beginPath();
-            var first = true;
-            for (var i = 0; i < pts.length && pts[i].s <= stage + 0.07; i++) {
-              if (pts[i].twig) continue;
-              if (pts[i].s > stage + 0.01) break;
-              var X = x + (pts[i].x + 0.5) * t + L[1], Y = y + (pts[i].y + 0.5) * t + L[1];
-              if (first) { ctx.moveTo(X, Y); first = false; } else ctx.lineTo(X, Y);
-            }
-            ctx.stroke();
-          });
-        });
-      }
+      ctx.globalAlpha = stage / STAGES; ctx.fillStyle = P.hurt; ctx.fillRect(x, y, C, C); ctx.globalAlpha = 1; // the page darkens as it gives
+      ctx.drawImage(crackImage(seed, stage, P.page, dark() ? "d" : "l"), x, y, C, C);
     }
 
     function drawHole(hl, P, px, key, ox, oy) {
@@ -419,25 +536,14 @@
       ctx.clearRect(0, 0, W, H);
       var P = pal(), px = pixel(), key = dark() ? "d" : "l", ox = sx(), oy = sy();
       holes.forEach(function (hl) { drawHole(hl, P, px, key, ox, oy); });
-      if (wall) {
-        wall.cells.forEach(function (c) {
-          if (c.done) return;
-          var x = c.x - ox, y = c.y - oy;
-          if (y > H || y + c.C < 0) return;
-          if (px) ctx.drawImage(texture("wall", c.v, P, key), x, y, c.C, c.C);
-          else {
-            ctx.fillStyle = P.wall[c.v % 4]; ctx.fillRect(x, y, c.C, c.C);
-            ctx.strokeStyle = P.edgeLo; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, c.C - 2, c.C - 2);
-          }
-          if (c.prog > 0) drawCracks(x, y, c.C, c.seed, c.prog, P, px);
-        });
-      }
       if (target) {
         var tx = target.x - ox, ty = target.y - oy;
-        if (!target.wall) drawCracks(tx, ty, target.C, target.seed, target.prog, P, px);
+        drawCracks(tx, ty, target.C, target.seed, target.prog, P);
         ctx.strokeStyle = P.outline; ctx.lineWidth = px ? 2 : 1.5;
         ctx.strokeRect(tx + 1, ty + 1, target.C - 2, target.C - 2);
       }
+      // the cracked screen, on top: it's the glass, so it stays put when you scroll
+      if (screen && screen.stage > 0) ctx.drawImage(screenImage(screen, screen.stage, P), 0, screen.top, screen.cols * screen.TS, screen.rows * screen.TS);
       bits.forEach(function (q) {
         ctx.globalAlpha = Math.min(1, q.life / q.max * 2);
         ctx.fillStyle = q.col;
@@ -452,29 +558,30 @@
       });
     }
 
-    function busy() { return press || target || holes.length || bits.length || items.length || wall; }
+    function busy() { return press || target || holes.length || bits.length || items.length || (screen && !screen.done); }
     function frame(now) {
       raf = 0;
       var real = Math.min(0.12, (now - last) / 1000 || 0.016), dt = Math.min(0.033, real);
       last = now;
       update(dt, real);
       draw();
-      if (busy()) raf = requestAnimationFrame(frame);
-      else ctx.clearRect(0, 0, W, H);
+      if (busy()) raf = requestAnimationFrame(frame); // (when it stops, the last picture stays: the cracked screen, or nothing)
     }
     function kick() {
       if (raf) return;
       last = performance.now();
       raf = requestAnimationFrame(frame);
     }
-    if (wall) kick();
+    if (screen) kick();
+    on(document, "themechange", function () { if (screen) kick(); });
 
     return function stop() {
       cancelAnimationFrame(raf);
       raf = 0;
       offs.splice(0).forEach(function (off) { off(); });
       cv.remove();
-      document.documentElement.classList.remove("is-mining", "mine-pending");
+      document.documentElement.classList.remove("is-mining");
+      if (main) main.classList.remove("is-hit");
     };
   }
 

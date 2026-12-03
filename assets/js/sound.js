@@ -302,6 +302,12 @@
       noise({ type: "bandpass", f: f, to: f * 0.7, q: 1.6, a: 0.002, r: 0.08, vol: 0.12 });
       tone({ f: 180 + Math.random() * 40, to: 120, a: 0.002, r: 0.05, vol: 0.05, type: "square", lp: 600 });
     },
+    // the 404's screen splitting: a sharp tick and a bit of grit
+    split: function () {
+      noise({ type: "highpass", f: 3200 + Math.random() * 800, a: 0.001, r: 0.05, vol: 0.12 });
+      tone({ f: 1100 + Math.random() * 300, to: 320, slide: 0.05, a: 0.001, r: 0.05, vol: 0.05, type: "square", lp: 3000 });
+      noise({ type: "bandpass", f: 900, q: 1.4, at: 0.01, a: 0.002, r: 0.09, vol: 0.06 });
+    },
     crumble: function () {
       noise({ type: "lowpass", f: 2400, to: 260, slide: 0.2, a: 0.003, r: 0.22, vol: 0.14 });
       tone({ f: 120, to: 55, slide: 0.15, a: 0.003, r: 0.16, vol: 0.08 });
@@ -347,10 +353,11 @@
   LEVEL.blast = 1.4; // as big as the ship exploding
   LEVEL.whirl = 1.15; // the shuriken: louder than the switch's click, under the beam
   LEVEL.slash = 2.8;
+  LEVEL.split = 5.8;
   LEVEL.dig = 6.4; // mining: quiet scrapes, a louder crumble, the pop a bit under a click
   LEVEL.crumble = 3.7;
   LEVEL.collect = 6.7;
-  var GAP = { dig: 0.05, crumble: 0.05, collect: 0.06, ping: 0.09, drop: 0.25, shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04, swish: 0.03, pop: 0.03, unpop: 0.03, blip: 0.05 };
+  var GAP = { split: 0.05, dig: 0.05, crumble: 0.05, collect: 0.06, ping: 0.09, drop: 0.25, shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04, swish: 0.03, pop: 0.03, unpop: 0.03, blip: 0.05 };
 
   function play(name, opt) {
     var fn = SOUNDS[name];
