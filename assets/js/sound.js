@@ -250,6 +250,17 @@
       arp([880, 1109, 1319, 1760], 0.06, { a: 0.003, r: 0.25, vol: 0.06, type: "triangle" });
       tone({ f: 3520, at: 0.22, a: 0.005, r: 0.5, vol: 0.02 });
     },
+    // a special move charging up: a rising whine with a rush of air under it
+    charge: function () {
+      tone({ f: 160, to: 1100, slide: 0.55, a: 0.05, hold: 0.45, r: 0.12, vol: 0.06, type: "sawtooth", lp: 2400, vib: [14, 10] });
+      noise({ type: "bandpass", f: 500, to: 3500, slide: 0.55, q: 1.2, a: 0.1, hold: 0.4, r: 0.15, vol: 0.09 });
+    },
+    // and letting go: a deep boom with a roar of wind
+    blast: function () {
+      tone({ f: 120, to: 40, slide: 0.5, a: 0.004, r: 0.6, vol: 0.16 });
+      noise({ type: "lowpass", f: 3000, to: 300, slide: 0.6, a: 0.004, r: 0.7, vol: 0.16 });
+      noise({ type: "highpass", f: 2000, a: 0.002, r: 0.3, vol: 0.06 });
+    },
     zap: function () {
       tone({ f: 2200, to: 180, slide: 0.35, a: 0.003, r: 0.4, vol: 0.1, type: "sawtooth", lp: 5000 });
       tone({ f: 90, a: 0.005, hold: 0.25, r: 0.15, vol: 0.06, type: "square", lp: 700 });
@@ -282,6 +293,8 @@
   LEVEL.drop = 1.05; // a little under the pickup sound
   LEVEL.error = 0.34; // the buzz in the secret's stories, about as loud as the skull's laugh
   LEVEL.ping = 2.25;
+  LEVEL.charge = 1.05;
+  LEVEL.blast = 1.4; // as big as the ship exploding
   var GAP = { ping: 0.09, drop: 0.25, shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04, swish: 0.03, pop: 0.03, unpop: 0.03, blip: 0.05 };
 
   function play(name, opt) {

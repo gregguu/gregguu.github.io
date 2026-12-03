@@ -349,12 +349,28 @@
     // ---------- Project rocks ----------
     // the newest open card is big and on top; the others shrink to tags
     var zTop = 10;
+    // One card is big at a time. With animations on, swapping folds them: the
+    // big one closes down to a line and opens again as a small tag, while the
+    // tag you picked closes to a line and unfolds into the full card.
     function focusCard(p) {
       projects.forEach(function (q) {
-        if (q !== p && q.open) q.el.classList.add("is-compact");
+        if (q !== p && q.open && !q.el.classList.contains("is-compact")) setCompact(q, true);
       });
-      p.el.classList.remove("is-compact");
+      if (p.el.classList.contains("is-compact")) setCompact(p, false);
       p.el.style.zIndex = ++zTop;
+    }
+    function setCompact(q, small) {
+      var el = q.el;
+      clearTimeout(q.swapT);
+      el.classList.remove("is-closing", "is-reopening");
+      if (calm || !animOn() || el.classList.contains("is-bursting")) { el.classList.toggle("is-compact", small); return; }
+      el.classList.add("is-closing");
+      q.swapT = setTimeout(function () {
+        el.classList.remove("is-closing");
+        el.classList.toggle("is-compact", small);
+        el.classList.add("is-reopening");
+        q.swapT = setTimeout(function () { el.classList.remove("is-reopening"); }, 460);
+      }, 180);
     }
 
     // The animation switch in the menu (and reduced motion) turns the break-apart off:
@@ -859,7 +875,8 @@
       // Fires on its own, always
       fireTimer -= dt;
       var inPosition = attack && attack.t >= attack.dur && !attack.p.open && !attack.p.hidden && attack.p.cracking == null;
-      if (fireTimer <= 0 && alive && (!attack || inPosition)) {
+      if (attack && attack.beam && alive) updateBeam(attack, dt, inPosition);
+      if (fireTimer <= 0 && alive && (!attack || (inPosition && !attack.beam))) {
         fireTimer = inPosition ? 0.08 : 0.22;
         muzzle = 0.05;
         var mine = control === "player" || !!inPosition;
@@ -1532,6 +1549,7 @@
       if (art) drawLanding(art);
       if (!window.ggWarping) drawShip();
       if (art) drawBooms(art);
+      drawSpecial();
     }
 
     // ---------- Loop ----------
@@ -1607,12 +1625,146 @@
     });
     on(window, "blur", function () { keys = {}; });
 
+    // ---------- The special move ----------
+    // Clicking a big asteroid: the ship charges a ball of energy on its nose
+    // while speed lines close in, then fires one big beam into the rock. The
+    // rock shakes and cracks under it, then breaks open into its card.
+    var BEAM_CHARGE = 0.65, BEAM_FIRE = 0.7;
+    function updateBeam(a, dt, ready) {
+      var o = a.beam, p = a.p;
+      if (o.phase === "wait") { if (!ready) return; o.phase = "charge"; o.t = 0; sfx("charge"); }
+      o.t += dt;
+      o.x = ship.x; o.y = ship.y - 28; // the ship's nose
+      if (o.phase === "charge") {
+        var k = Math.min(1, o.t / BEAM_CHARGE);
+        o.r = 3 + 11 * k; o.lines = k;
+        if (Math.random() < dt * 70) { // energy pulled in from all round
+          var ang = Math.random() * Math.PI * 2, d = 55 + Math.random() * 45, life = 0.28;
+          sparks.push({ x: o.x + Math.cos(ang) * d, y: o.y + Math.sin(ang) * d, vx: -Math.cos(ang) * d / life, vy: -Math.sin(ang) * d / life, life: life, color: Math.random() < 0.5 ? "#BDEBFF" : C.cockpit });
+        }
+        if (o.t >= BEAM_CHARGE) {
+          o.phase = "fire"; o.t = 0; sfx("blast"); shake(8, BEAM_FIRE); muzzle = 0.15;
+          p.el.classList.add("is-breaking"); // its name tag moves out of the beam's way
+        }
+      } else if (o.phase === "fire") {
+        var f = Math.min(1, o.t / BEAM_FIRE);
+        o.r = 14; o.lines = Math.max(0, 1 - f * 2);
+        o.w = Math.min(1, o.t / 0.08) * (f > 0.82 ? Math.max(0, 1 - (f - 0.82) / 0.18) : 1); // snaps open, holds, then thins out
+        ship.y += 40 * dt * (1 - f); // pushed back by it
+        p.jitter = 0.1; p.flash = 0.05;
+        p.hp = Math.max(1, Math.round(p.maxHp * (1 - f))); // cracks spread under the beam
+        var hitY = p.y + p.r * 0.75;
+        if (Math.random() < dt * 90) { // spray off the point where it hits
+          var sa = -Math.PI / 2 + (Math.random() - 0.5) * 2.6 + Math.PI;
+          sparks.push({ x: p.x + (Math.random() - 0.5) * 20, y: hitY, vx: Math.cos(sa) * (160 + Math.random() * 200), vy: -Math.abs(Math.sin(sa)) * (60 + Math.random() * 160), life: 0.35, color: Math.random() < 0.5 ? "#FFFFFF" : "#8FE3FF" });
+        }
+        if (o.t >= BEAM_FIRE) { // the rock gives way
+          shake(10, 0.25);
+          p.hp = 0;
+          crack(p);
+          if (p.cracking != null) p.cracking = CHARGE; // it has shaken enough already
+          a.beam = null;
+        }
+      }
+    }
+
+    // focus lines: thin wedges from the edges of the screen pointing at the
+    // centre of the action, flickering (dark lines by day, light ones at night)
+    function focusLines(cx, cy, a, dark) {
+      if (a <= 0) return;
+      ctx.save();
+      ctx.fillStyle = dark ? "rgba(220,240,255," + 0.35 * a + ")" : "rgba(14,20,36," + 0.4 * a + ")";
+      var R = Math.hypot(W, H), inner = 70 + 140 * (1 - a);
+      for (var i = 0; i < 46; i++) {
+        var ang = (i / 46) * Math.PI * 2 + Math.random() * 0.12, w = 0.004 + Math.random() * 0.012, r0 = inner + Math.random() * 80;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+        ctx.lineTo(cx + Math.cos(ang - w) * R, cy + Math.sin(ang - w) * R);
+        ctx.lineTo(cx + Math.cos(ang + w) * R, cy + Math.sin(ang + w) * R);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // the ball of energy on the ship's nose: a white core in a blue glow, with
+    // little arcs crackling round it
+    function drawBall(x, y, r, dark) {
+      ctx.save();
+      if (dark) ctx.globalCompositeOperation = "lighter";
+      var g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.2);
+      g.addColorStop(0, "rgba(255,255,255,1)");
+      g.addColorStop(0.3, "rgba(170,232,255,0.95)");
+      g.addColorStop(0.6, dark ? "rgba(60,160,255,0.45)" : "rgba(40,120,235,0.45)");
+      g.addColorStop(1, "rgba(40,120,255,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = dark ? "rgba(225,248,255,0.9)" : "rgba(46,127,224,0.9)";
+      ctx.lineWidth = 1.5;
+      for (var i = 0; i < 4; i++) { // crackling arcs, new ones every frame
+        var a = Math.random() * Math.PI * 2, rr = r * (1.2 + Math.random() * 0.6);
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8);
+        ctx.lineTo(x + Math.cos(a + 0.25) * rr, y + Math.sin(a + 0.25) * rr);
+        ctx.lineTo(x + Math.cos(a + 0.05) * rr * 1.25, y + Math.sin(a + 0.05) * rr * 1.25);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // the beam: a wide glow, a bright band and a white-hot core, all wobbling as
+    // the energy pours through, with rings racing up it and a flare where it hits
+    function drawBeam(o, p, dark) {
+      var x = o.x, y0 = o.y, y1 = p.y + p.r * 0.75, w = (o.w || 0) * 36, now = performance.now() / 1000;
+      if (w <= 0.5) return;
+      ctx.save();
+      if (dark) ctx.globalCompositeOperation = "lighter";
+      var layers = [[2.2, dark ? "rgba(60,150,255,0.35)" : "rgba(40,110,230,0.35)"], [1.3, "rgba(120,215,255,0.8)"], [0.55, "rgba(255,255,255,1)"]];
+      layers.forEach(function (L) {
+        ctx.fillStyle = L[1];
+        ctx.beginPath();
+        var steps = 18, i, yy, ww;
+        for (i = 0; i <= steps; i++) { // one edge going up
+          yy = y0 + (y1 - y0) * (i / steps);
+          ww = w * L[0] * (1 + 0.12 * Math.sin(now * 40 + i * 1.3)) * 0.5;
+          if (i === 0) ctx.moveTo(x - ww, yy); else ctx.lineTo(x - ww, yy);
+        }
+        for (i = steps; i >= 0; i--) { // and the other coming back down
+          yy = y0 + (y1 - y0) * (i / steps);
+          ww = w * L[0] * (1 + 0.12 * Math.sin(now * 40 + i * 1.3 + 2)) * 0.5;
+          ctx.lineTo(x + ww, yy);
+        }
+        ctx.closePath();
+        ctx.fill();
+      });
+      // rings of energy racing up it
+      ctx.strokeStyle = dark ? "rgba(220,246,255,0.8)" : "rgba(46,127,224,0.8)";
+      ctx.lineWidth = 2;
+      for (var r = 0; r < 4; r++) {
+        var u = (now * 2.6 + r / 4) % 1, ry = y0 + (y1 - y0) * u;
+        ctx.beginPath(); ctx.ellipse(x, ry, w * 1.25, w * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+      drawBall(x, y0, 12 * (o.w || 0) + 4, dark); // where it leaves the ship
+      drawBall(x, y1, w * 1.1 * (1 + 0.15 * Math.sin(now * 50)), dark); // and where it hits
+    }
+
+    function drawSpecial() {
+      var o = attack && attack.beam;
+      if (!o || o.phase === "wait") return;
+      var dark = document.documentElement.getAttribute("data-theme") === "dark";
+      if (o.lines > 0) focusLines(o.x, o.y, Math.min(1, o.lines * 1.4), dark);
+      if (o.phase === "charge") drawBall(o.x, o.y, o.r, dark);
+      else drawBeam(o, attack.p, dark);
+    }
+
     function startAttack(p) {
       if (calm) { crack(p); draw(); return; }
       if (ship.state !== "alive" || window.ggWarping) { pending = p; kick(); return; }
       var tx = p.x, ty = Math.min(H - 40, p.y + p.r + 110);
       var dist = Math.hypot(tx - ship.x, ty - ship.y);
-      attack = { p: p, fx: ship.x, fy: ship.y, tx: tx, ty: ty, t: 0, dur: Math.min(0.75, 0.3 + dist / 1400), after: 1.4 };
+      attack = { p: p, fx: ship.x, fy: ship.y, tx: tx, ty: ty, t: 0, dur: Math.min(0.75, 0.3 + dist / 1400), after: 1.4,
+        beam: animOn() ? { t: 0, phase: "wait" } : null }; // with animations on: the energy beam instead of plain shots
       control = "auto";
       lastInput = performance.now(); // a click counts as playing, so the sound stays up afterwards
       kick();

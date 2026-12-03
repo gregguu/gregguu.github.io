@@ -579,6 +579,27 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   pointer-events: none;
   animation: card-sheen 0.55s ease-out both;
 }
+/* Swapping which card is big: it closes down to a line, then unfolds again
+   at its new size (field.js adds these classes one after the other) */
+@keyframes card-close {
+  from { clip-path: inset(0 round var(--radius-screen)); }
+  to { clip-path: inset(calc(50% - 1px) 0 round 2px); }
+}
+@keyframes card-unfold {
+  from { clip-path: inset(calc(50% - 1px) 0 round 2px); }
+  to { clip-path: inset(0 round var(--radius-screen)); }
+}
+.rock.is-open.is-closing .rock__card { transition: none; animation: card-close 0.18s cubic-bezier(0.32, 0, 0.67, 0) both; }
+.rock.is-open.is-reopening .rock__card { transition: none; animation: card-unfold 0.42s cubic-bezier(0.33, 1, 0.68, 1) both; }
+.rock.is-open.is-reopening:not(.is-compact) .rock__card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 252, 240, 0.8), rgba(255, 244, 220, 0.3) 50%, rgba(255, 252, 240, 0.8));
+  pointer-events: none;
+  animation: card-sheen 0.42s ease-out both;
+}
 /* Animations switched off in the menu: the card is just there */
 html[data-anim="off"] .rock__card { transition: none; }
 html[data-anim="off"] .rock.is-open .rock__card { animation: none; }
