@@ -3,7 +3,7 @@ layout: default
 ---
 {% assign projects = site.projects | sort: 'order' %}
 <article class="project">
-  <header class="wrap project-head">
+  <header class="wrap project-head" data-reveal-load>
     <p class="crumbs"><a href="{{ '/#projects' | relative_url }}">Projects</a> <span aria-hidden="true">/</span> <span>{{ page.title }}</span></p>
     <h1>{{ page.title }}</h1>
     <p class="lede">{{ page.summary }}</p>
@@ -22,8 +22,8 @@ layout: default
     </ul>
   </header>
 
-  <figure class="wrap project-cover">
-    <div class="screen" data-tilt>
+  <figure class="wrap project-cover" data-reveal-first>
+    <div class="screen" data-tilt data-reveal-screen>
       {% if page.clip %}
       <video class="screen__clip" style="aspect-ratio: {{ page.clip_ratio | default: '3 / 2' }}" src="{{ page.clip | relative_url }}" poster="{{ page.clip_poster | relative_url }}" autoplay muted loop playsinline aria-label="{{ page.cover_alt | escape }}"></video>
       {% else %}
@@ -36,21 +36,21 @@ layout: default
   {% if page.video %}
   <section class="wrap project-video" aria-labelledby="pitch-title">
     <h2 id="pitch-title">Video pitch</h2>
-    <div class="video-frame">
+    <div class="video-frame" data-reveal-screen>
       <iframe src="https://www.youtube-nocookie.com/embed/{{ page.video }}" title="{{ page.title }} video pitch" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
     </div>
   </section>
   {% endif %}
 
   <div class="wrap project-layout">
-    <div class="prose project-write-up">
+    <div class="prose project-write-up" data-reveal-each>
       {{ content }}
     </div>
 
     <aside class="project-aside" aria-label="About this project">
       {% if page.highlights %}
-      <dl class="glance">
-        {% for h in page.highlights %}<div><dt>{{ h.label }}</dt><dd>{{ h.value }}</dd></div>{% endfor %}
+      <dl class="glance" data-reveal-each>
+        {% for h in page.highlights %}<div><dt>{{ h.label }}</dt><dd data-count>{{ h.value }}</dd></div>{% endfor %}
       </dl>
       {% endif %}
       <nav class="toc" aria-label="On this page" hidden>
@@ -64,7 +64,7 @@ layout: default
   <section class="wrap gallery" aria-label="More screenshots">
     {% for shot in page.gallery %}
     <figure>
-      <div class="screen screen--small">
+      <div class="screen screen--small" data-reveal-screen>
         <img class="zoomable" src="{{ shot.src | relative_url }}" alt="{{ shot.alt | escape }}" width="960" height="600" loading="lazy">
       </div>
       <figcaption>{{ shot.caption }}</figcaption>

@@ -982,7 +982,10 @@
     var Cb = K.colours(); // after the rescue the trail goes back to the ship's own colour
     var cv = K.makeCanvas(), ctx = cv.ctx, el = cv.el;
     var W = innerWidth, H = innerHeight;
-    var from = typeof window.ggShipPosition === "function" ? window.ggShipPosition() : null;
+    // the ship comes from the game, or is the one following the pointer (cursor.js
+    // hands it over and hides its own, so there's only ever one ship)
+    var from = typeof window.ggShipPosition === "function" ? window.ggShipPosition()
+      : window.ggCursorShip ? window.ggCursorShip.take() : null;
     var sx = from ? from.x : W / 2, sy = from ? from.y : H + 40;
     var px = W / 2, py = H * 0.5, R = clamp(Math.min(W, H) * 0.13, 56, 96);
     var path = K.spiralPath(px, py, sx, sy, W, H), r0 = Math.hypot(sx - px, sy - py) || 1;

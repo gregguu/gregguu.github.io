@@ -794,6 +794,19 @@ kbd {
   to { clip-path: inset(-4px -8px -8px -4px); }
 }
 @keyframes badge-pop { from { transform: scale(0); } to { transform: scale(1); } }
+/* Project pages (reveal.js): parts write themselves in, screens form like cards */
+.reveal-on .rv-part { clip-path: inset(0 100% 0 0); }
+.reveal-on .rv-part.is-in { animation: part-in 0.5s cubic-bezier(0.33, 1, 0.68, 1) var(--d, 0s) both; }
+.reveal-on .rv-screen { clip-path: inset(calc(50% - 1px) 50% round 2px); }
+.reveal-on .rv-screen.is-in {
+  animation:
+    card-form 0.65s cubic-bezier(0.33, 1, 0.68, 1) var(--d, 0s) both,
+    screen-flash 0.9s ease-out var(--d, 0s) both;
+}
+@keyframes screen-flash {
+  0%, 30% { filter: brightness(1.7) drop-shadow(0 0 14px var(--signal)); }
+  100% { filter: none; }
+}
 @keyframes line-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .about__short { margin-bottom: 0.9rem; max-width: 34em; }
 .about__link { margin: 1rem 0 0; font-family: var(--font-head); font-weight: 600; }
