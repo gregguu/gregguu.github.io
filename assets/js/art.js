@@ -51,7 +51,7 @@
 
   var art = {
     rocksBig: [], rocksSmall: [], shipLight: null, shipDark: null, bolt: null, boltAuto: null, burst: null,
-    triple: null, shield: null, portal: null, portalEdge: null,
+    triple: null, shield: null, portal: null, portalEdge: null, boom: {},
     detailed: function () { return loaded && detailedChoice(); },
     // the ship follows the theme, like the drawn one: white at night, dark navy by day
     ship: function () { return root.getAttribute("data-theme") === "dark" ? art.shipLight : art.shipDark; },
@@ -98,8 +98,8 @@
     return s.tints[key];
   };
 
-  Promise.all([load("art/asteroids.png"), load("art/ships.png"), load("art/powerups.png"), load("art/portal.png")]).then(function (im) {
-    var rocks = im[0], ships = im[1], ups = im[2], gate = im[3], i;
+  Promise.all([load("art/asteroids.png"), load("art/ships.png"), load("art/powerups.png"), load("art/portal.png"), load("art/boom.png")]).then(function (im) {
+    var rocks = im[0], ships = im[1], ups = im[2], gate = im[3], boom = im[4], i;
     for (i = 0; i < 4; i++) art.rocksBig.push(tile(rocks, i * 128, 0, 128, 128));
     var skip = { 2: 1, 9: 1, 13: 1 }; // three odd shapes left out
     for (i = 0; i < 16; i++) if (!skip[i]) art.rocksSmall.push(tile(rocks, (i % 8) * 64, 128 + Math.floor(i / 8) * 64, 64, 64));
@@ -115,6 +115,23 @@
     // portal.png: the swirl, and a wispy edge that turns the other way over it
     art.portal = tile(gate, 0, 0, 64, 64);
     art.portalEdge = tile(gate, 64, 0, 64, 64);
+    // boom.png: the ship's explosion, in the order it plays, then the extras
+    ["flash", "core", "ball", "billow", "smoke", "ring", "embers", "scatter"].forEach(function (k, j) {
+      art.boom[k] = tile(boom, (j % 4) * 64, Math.floor(j / 4) * 64, 64, 64);
+    });
+    // the smoke is the last fireball, dimmed to grey
+    var sm = art.boom.smoke;
+    if (sm) {
+      var c = document.createElement("canvas"); c.width = sm.c.width; c.height = sm.c.height;
+      var g = c.getContext("2d"); g.drawImage(sm.c, 0, 0);
+      var d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+      for (var q = 0; q < px.length; q += 4) {
+        var L = (px[q] + px[q + 1] + px[q + 2]) / 3 * 0.5 + 58; // mid grey: shows on dark and light pages
+        px[q] = L; px[q + 1] = L; px[q + 2] = L + 8;
+      }
+      g.putImageData(d, 0, 0);
+      art.boom.ash = { c: c, w: sm.w, h: sm.h };
+    }
     art.rocksBig = art.rocksBig.filter(Boolean);
     art.rocksSmall = art.rocksSmall.filter(Boolean);
     loaded = true;

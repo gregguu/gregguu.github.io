@@ -506,13 +506,46 @@
       }
     }
 
+    // Detailed graphics (with animations on): the ship goes up in a pixel-art
+    // fireball (PixelLab frames played in order) and breaks into pieces of itself
+    var booms = [];
+    function boomOn() { return fancy() && !calm && animOn() && window.ggArt.boom.ball; }
+    function boomShip() {
+      var n = 6, start = Math.random() * Math.PI * 2, cuts = [], i;
+      for (i = 0; i < n; i++) cuts.push(start + (i + (Math.random() - 0.5) * 0.5) * (Math.PI * 2 / n));
+      var shards = cuts.map(function (a0, i) {
+        var a1 = cuts[(i + 1) % n] + (i === n - 1 ? Math.PI * 2 : 0), mid = (a0 + a1) / 2, sp = 150 + Math.random() * 130;
+        return { a0: a0, a1: a1, j0: 0.35 + Math.random() * 0.3, j1: 0.35 + Math.random() * 0.3,
+          dx: 0, dy: 0, vx: Math.cos(mid) * sp + ship.vx * 0.5, vy: Math.sin(mid) * sp - 40, rot: ship.angle, spin: (Math.random() - 0.5) * 12 };
+      });
+      var bits = [];
+      for (i = 0; i < 3; i++) bits.push({ a: Math.random() * Math.PI * 2, d: 14 + Math.random() * 16, at: 0.1 + i * 0.07, s: 0.45 + Math.random() * 0.25 });
+      booms.push({ x: ship.x, y: ship.y, t: 0, rot: Math.random() * Math.PI * 2, shards: shards, bits: bits, sprite: window.ggArt.ship() });
+    }
+    function updateBooms(dt) {
+      for (var i = booms.length - 1; i >= 0; i--) {
+        var b = booms[i];
+        b.t += dt;
+        b.shards.forEach(function (sh) {
+          sh.dx += sh.vx * dt; sh.dy += sh.vy * dt;
+          sh.vx *= 0.97; sh.vy = sh.vy * 0.97 + 140 * dt;
+          sh.rot += sh.spin * dt;
+          if (b.t < 0.55 && Math.random() < dt * 30) puff(b.x + sh.dx, b.y + sh.dy, "fire", 0.4); // the pieces burn as they fly
+        });
+        if (b.t > 1.5) booms.splice(i, 1);
+      }
+    }
+
     function explodeShip() {
       gameSfx("explode");
       shake(13, 0.45);
       burst(ship.x, ship.y, C.shot, 46);
       burst(ship.x, ship.y, C.edge, 24);
-      rings.push({ x: ship.x, y: ship.y, r: 6, life: 0.6 });
-      for (var i = 0; i < 14; i++) puff(ship.x, ship.y, "smoke", 1.4);
+      if (boomOn()) boomShip();
+      else {
+        rings.push({ x: ship.x, y: ship.y, r: 6, life: 0.6 });
+        for (var i = 0; i < 14; i++) puff(ship.x, ship.y, "smoke", 1.4);
+      }
       if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
       score = 0;
       scoreEl.textContent = 0;
@@ -539,7 +572,7 @@
         x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 8,
         vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (kind === "fire" ? 10 : 25),
         life: kind === "fire" ? 0.35 : 0.9 + Math.random() * 0.5, max: 0,
-        size: kind === "fire" ? 3 + Math.random() * 3 : 4 + Math.random() * 4, kind: kind
+        size: kind === "fire" ? 3 + Math.random() * 3 : 4 + Math.random() * 4, kind: kind, rot: Math.random() * 6.3
       });
       smoke[smoke.length - 1].max = smoke[smoke.length - 1].life;
     }
@@ -633,7 +666,7 @@
       // braking thrusters: puffs blow out of the engine while it turns
       L.exhaust -= dt;
       if (L.t < 0.75 && L.exhaust <= 0) {
-        L.exhaust = 0.022;
+        L.exhaust = fancy() ? 0.012 : 0.022; // detailed graphics: a thicker pixel plume
         var ex = -Math.sin(ship.angle), ey = Math.cos(ship.angle); // the way the engine points
         var power = 1 - L.t / 0.75;
         smoke.push({ x: ship.x + ex * 15, y: ship.y + ey * 15,
@@ -653,9 +686,22 @@
       }
     }
 
+    // Detailed graphics: the landing leaves more behind it: a squashed shockwave
+    // rolling along the ground, a flash of light, a scorch mark that fades, and a
+    // thicker cloud of pixel dust
+    var landFx = [];
+    var BLUE = { core: "235,250,255", mid: "110,220,255", edge: "39,90,230", fade: "20,40,120" };
     function touchdown(x, y) {
       sfx("land");
       shake(3, 0.15);
+      if (fancy()) {
+        landFx.push({ x: x, y: y, t: 0 });
+        for (var d = 0; d < 10; d++) {
+          var sd = d % 2 ? 1 : -1, spd = 40 + Math.random() * 120;
+          smoke.push({ x: x + sd * Math.random() * 14, y: y - Math.random() * 4, vx: sd * spd, vy: -6 - Math.random() * 22,
+            life: 0.8 + Math.random() * 0.5, max: 1.3, size: 4 + Math.random() * 4, kind: "smoke", rot: Math.random() * 6.3 });
+        }
+      }
       // a flat shockwave along the "ground" and a quick pulse around the ship
       rings.push({ x: x, y: y, r: 8, life: 0.55, max: 0.55, sy: 0.3, speed: 330, width: 2.5, color: C.shot });
       rings.push({ x: x, y: y - 12, r: 4, life: 0.35, max: 0.35, speed: 150, width: 2, color: C.cockpit });
@@ -696,6 +742,8 @@
       if (control === "player" && performance.now() - lastInput > 3500) control = "auto";
       updateShipLife(dt);
       updateBreaks(dt);
+      updateBooms(dt);
+      for (var lf = landFx.length - 1; lf >= 0; lf--) { landFx[lf].t += dt; if (landFx[lf].t > 1.8) landFx.splice(lf, 1); }
       // while the warp ship is still flying in, this one holds still and holds fire
       var alive = ship.state === "alive" && !window.ggWarping;
       if (pending && alive && !attack) { var waiting = pending; pending = null; if (!waiting.open) startAttack(waiting); }
@@ -965,6 +1013,120 @@
       });
     }
 
+    function drawLanding(art) {
+      var dark = document.documentElement.getAttribute("data-theme") === "dark";
+      // while it comes in: brackets close in on the spot where it will land, blinking
+      if (ship.state === "landing" && land && land.t < 0.55) {
+        var k = Math.min(1, land.t / 0.35), gx = land.hx, gy = land.hy + 16, w = 34 - 14 * k;
+        ctx.save();
+        ctx.globalAlpha = (Math.floor(land.t * 14) % 2 ? 0.55 : 1) * (1 - Math.max(0, (land.t - 0.4) / 0.15));
+        ctx.fillStyle = dark ? "#8FE3FF" : "#2747C9";
+        [-1, 1].forEach(function (sd) {
+          ctx.fillRect(Math.round(gx + sd * w - (sd > 0 ? 2 : 0)), gy - 6, 2, 8);
+          ctx.fillRect(Math.round(gx + sd * w - (sd > 0 ? 6 : 0)), gy, 6, 2);
+        });
+        ctx.restore();
+      }
+      landFx.forEach(function (f) {
+        var t = f.t;
+        // scorch mark
+        ctx.save();
+        ctx.globalAlpha = 0.28 * Math.max(0, 1 - t / 1.8);
+        ctx.fillStyle = dark ? "#000000" : "#2A3147";
+        ctx.beginPath(); ctx.ellipse(f.x, f.y + 1, 24, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        // flash of light under the ship
+        var la = Math.max(0, 1 - t / 0.35);
+        if (la > 0) {
+          ctx.save();
+          if (dark) ctx.globalCompositeOperation = "lighter";
+          var g = ctx.createRadialGradient(f.x, f.y - 6, 0, f.x, f.y - 6, 46);
+          g.addColorStop(0, "rgba(235,250,255," + 0.9 * la + ")");
+          g.addColorStop(0.4, "rgba(110,220,255," + 0.5 * la + ")");
+          g.addColorStop(1, "rgba(39,90,230,0)");
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(f.x, f.y - 6, 46, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        // a pixel shockwave, squashed flat along the ground
+        var ra = Math.max(0, 1 - t / 0.55);
+        if (ra > 0 && art.boom.ring) {
+          ctx.save();
+          ctx.globalAlpha = ra;
+          if (dark) ctx.globalCompositeOperation = "lighter";
+          ctx.translate(f.x, f.y);
+          ctx.scale(1, 0.28);
+          art.draw(ctx, art.tinted(art.boom.ring, BLUE), 0, 0, 30 + t * 260, 0);
+          ctx.restore();
+        }
+      });
+    }
+
+    // The explosion, frame by frame: a flash, a white-hot core, the fireball
+    // billowing out, then grey smoke rising, with a shockwave, scattered fire
+    // and the ship's pieces tumbling away
+    var BOOM = [ // sprite, from, to (seconds), size from, size to
+      ["flash", 0, 0.12, 0.5, 1.5], ["core", 0.04, 0.26, 0.7, 1.4], ["ball", 0.15, 0.45, 1.05, 1.5], ["billow", 0.3, 0.7, 1.25, 1.75]
+    ];
+    function drawBooms(art) {
+      var B = art.boom, dark = document.documentElement.getAttribute("data-theme") === "dark", base = 64;
+      booms.forEach(function (b) {
+        var t = b.t;
+        function frame(img, a, size, x, y, rot, add) {
+          if (!img || a <= 0) return;
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, a);
+          if (add && dark) ctx.globalCompositeOperation = "lighter";
+          art.draw(ctx, img, x, y, base * size, rot);
+          ctx.restore();
+        }
+        // smoke that lingers and rises
+        if (t > 0.45) for (var k = 0; k < 3; k++) {
+          var st = t - 0.45 - k * 0.08;
+          if (st > 0) frame(B.ash, 0.75 * Math.max(0, 1 - st / 0.9), 0.9 + st * 0.9, b.x + (k - 1) * 16, b.y - st * 34 - k * 6, b.rot + k, false);
+        }
+        // the shockwave
+        frame(B.ring, 1 - t / 0.4, 0.5 + t * 6, b.x, b.y, b.rot, true);
+        // the main fireball, crossfading through the frames
+        BOOM.forEach(function (f) {
+          if (t < f[1] || t > f[2]) return;
+          var k = (t - f[1]) / (f[2] - f[1]), a = Math.min(1, k / 0.15) * Math.min(1, (1 - k) / 0.4);
+          frame(B[f[0]], a, f[3] + (f[4] - f[3]) * k, b.x, b.y, b.rot, f[0] === "flash");
+        });
+        // little fireballs going off around it
+        b.bits.forEach(function (q) {
+          var k = (t - q.at) / 0.35;
+          if (k < 0 || k > 1) return;
+          frame(B.scatter, Math.min(1, k / 0.2) * (1 - k), q.s + k * 0.5, b.x + Math.cos(q.a) * q.d * (1 + k), b.y + Math.sin(q.a) * q.d * (1 + k), q.a, false);
+        });
+        frame(B.embers, Math.max(0, 1 - Math.abs(t - 0.3) / 0.3), 0.8 + t * 2.4, b.x, b.y, b.rot * 2, true);
+        // the ship's pieces, tumbling away with hot edges, then gone
+        var fade = Math.max(0, Math.min(1, (1.2 - t) / 0.5)), R = 28, hot = Math.max(0, 1 - t / 0.7);
+        b.shards.forEach(function (sh) {
+          ctx.save();
+          ctx.globalAlpha = fade;
+          ctx.translate(b.x + sh.dx, b.y + sh.dy);
+          ctx.rotate(sh.rot);
+          ctx.save();
+          wedge(sh, R);
+          ctx.clip();
+          art.draw(ctx, b.sprite, 0, 0, 42, 0);
+          ctx.restore();
+          if (hot > 0) {
+            ctx.globalAlpha = fade * hot;
+            ctx.strokeStyle = "#FFB347";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(sh.a0 + 0.16) * R * sh.j0, Math.sin(sh.a0 + 0.16) * R * sh.j0);
+            ctx.lineTo(0, 0);
+            ctx.lineTo(Math.cos(sh.a1 - 0.16) * R * sh.j1, Math.sin(sh.a1 - 0.16) * R * sh.j1);
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+      });
+    }
+
     function drawProject(p) {
       if (p.open || p.hidden) return;
       var jx = p.jitter > 0 ? (Math.random() - 0.5) * 4 : 0;
@@ -1157,7 +1319,17 @@
       smoke.forEach(function (m) {
         var f = Math.max(0, m.life / m.max);
         ctx.globalAlpha = m.kind === "fire" ? f : f * 0.45;
-        ctx.fillStyle = m.kind === "fire" ? (f > 0.5 ? "#FFD34D" : "#FF8A3D") : C.edge;
+        ctx.fillStyle = m.kind === "fire" ? (f > 0.75 ? "#FFF1B8" : f > 0.5 ? "#FFD34D" : f > 0.25 ? "#FF8A3D" : "#C2381F") : m.color || C.edge;
+        if (art && m.kind === "smoke" && art.boom.ash) { // Detailed graphics: little pixel smoke clouds, turning as they drift
+          ctx.globalAlpha = f * 0.7;
+          art.draw(ctx, art.boom.ash, m.x, m.y, m.size * 3.4, (m.rot || 0) + (1 - f) * 1.5);
+          return;
+        }
+        if (art) { // and fire as square pixels, snapped to a 2px grid
+          var q = Math.max(2, Math.round(m.size * 1.5 / 2) * 2);
+          ctx.fillRect(Math.round((m.x - q / 2) / 2) * 2, Math.round((m.y - q / 2) / 2) * 2, q, q);
+          return;
+        }
         ctx.beginPath();
         ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
         ctx.fill();
@@ -1198,7 +1370,9 @@
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = "source-over";
       }
+      if (art) drawLanding(art);
       if (!window.ggWarping) drawShip();
+      if (art) drawBooms(art);
     }
 
     // ---------- Loop ----------
