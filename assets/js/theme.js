@@ -23,7 +23,8 @@
     if (meta) meta.setAttribute("content", dark ? "#0E1424" : "#EEF1F5");
     if (button) {
       button.setAttribute("aria-pressed", dark ? "true" : "false");
-      button.title = dark ? "Switch to light mode" : "Switch to dark mode";
+      var t = window.ggLang ? window.ggLang.t : function (en) { return en; };
+      button.title = dark ? t("Switch to light mode", "Passer au mode clair") : t("Switch to dark mode", "Passer au mode sombre");
     }
     if (setting) setting.setAttribute("aria-checked", dark ? "true" : "false");
     // surface.js listens for this to recolour the dot grid
@@ -31,6 +32,8 @@
   }
 
   apply(root.getAttribute("data-theme") === "dark" ? "dark" : "light");
+  // the button's tooltip follows bonjour mode (lang.js)
+  document.addEventListener("langchange", function () { apply(root.getAttribute("data-theme") === "dark" ? "dark" : "light"); });
 
   function flip(e) {
     var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";

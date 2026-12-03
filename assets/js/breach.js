@@ -95,25 +95,28 @@
       box: "#7438DB", deep: "70,20,150", pale: "#DCC8FF", text: "#BE9BFF", dim: "#A896C9", bar: "#C3A3FF", term: "10,4,20" })
   };
 
+  var NB = "\u00a0"; // French puts a non-breaking space before a colon
   var SB = "systembuddy@gregguu:~$ ";
   var SCENES = {
     security: {
-      weight: 35, pal: PAL.red, alert: "INTRUSION DETECTED", who: "guest@gregguu: ~", glitch: true, taunt: "laugh",
+      weight: 35, pal: PAL.red, alert: "INTRUSION DETECTED", alert_fr: "INTRUSION DÉTECTÉE", who: "guest@gregguu: ~", glitch: true, taunt: "laugh",
       lines: [
         { at: 0.3, prompt: "guest@gregguu:~$ ", typed: "sudo rm -rf / --no-preserve-root", cps: 64 },
         { at: 1.0, text: "[sudo] password for guest: ", typed: "********", cps: 30 },
-        { at: 1.45, text: "ACCESS GRANTED", tone: "ok", cue: "granted" },
+        { at: 1.45, text: "ACCESS GRANTED", fr: "ACCÈS AUTORISÉ", tone: "ok", cue: "granted" },
         { at: 1.7, text: "rm: removing /home/greg/portfolio ", bar: [1.7, 2.3, 0.7] },
         { at: 4.3, prompt: SB, ptone: "sb", typed: "ps aux | grep rm", cps: 40, ttone: "sbt" },
         { at: 4.85, text: "root  1337  rm -rf / --no-preserve-root", tone: "dim", cue: "blip" },
         { at: 5.05, prompt: SB, ptone: "sb", typed: "kill -9 1337", cps: 36, ttone: "sbt" },
-        { at: 5.95, text: "threat removed. restoring /home/greg/portfolio ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
+        { at: 5.95, text: "threat removed. restoring /home/greg/portfolio ", fr: "menace supprimée. restauration de /home/greg/portfolio ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
       ],
       read: "Secret found: Security. Someone ran sudo rm -rf / and a virus started deleting the portfolio, until SystemBuddy showed up, killed it, and restored everything.",
-      done: "stopped sudo rm -rf / and restored the portfolio"
+      done: "stopped sudo rm -rf / and restored the portfolio",
+      read_fr: "Secret trouvé\u00a0: Sécurité. Quelqu’un a lancé sudo rm -rf / et un virus a commencé à effacer le portfolio, jusqu’à ce que SystemBuddy arrive, l’arrête et restaure tout.",
+      done_fr: "a stoppé sudo rm -rf / et restauré le portfolio"
     },
     it: {
-      weight: 20, pal: PAL.orange, alert: "SERVER DOWN", who: "www@gregguu: ~", taunt: "error",
+      weight: 20, pal: PAL.orange, alert: "SERVER DOWN", alert_fr: "SERVEUR EN PANNE", who: "www@gregguu: ~", taunt: "error",
       lines: [
         { at: 0.3, prompt: "www@gregguu:~$ ", typed: "curl -I gregguu.github.io", cps: 52 },
         { at: 0.95, text: "HTTP/1.1 500 Internal Server Error", cue: "error" },
@@ -122,62 +125,88 @@
         { at: 4.3, prompt: SB, ptone: "sb", typed: "du -sh /var/log/* | sort -h | tail -1", cps: 66, ttone: "sbt" },
         { at: 4.85, text: "48G   /var/log/debug.log", tone: "dim", cue: "blip" },
         { at: 5.05, prompt: SB, ptone: "sb", typed: "truncate -s 0 /var/log/debug.log", cps: 38, ttone: "sbt" },
-        { at: 5.95, text: "disk 12%. nginx restarted, site back online ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
+        { at: 5.95, text: "disk 12%. nginx restarted, site back online ", fr: "disque à 12" + NB + "%. nginx redémarré, site de retour en ligne ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
       ],
       read: "Secret found: IT. The site went down because a runaway log file filled the disk, until SystemBuddy found it, cleared it and brought the site back online.",
-      done: "cleared a 48 GB log and brought the site back online"
+      done: "cleared a 48 GB log and brought the site back online",
+      read_fr: "Secret trouvé\u00a0: TI. Le site est tombé parce qu’un fichier journal emballé a rempli le disque, jusqu’à ce que SystemBuddy le trouve, le vide et remette le site en ligne.",
+      done_fr: "a vidé un journal de 48\u00a0Go et remis le site en ligne"
     },
     tickets: {
-      weight: 20, pal: PAL.pink, alert: "TICKET OVERLOAD", who: "helpdesk@gregguu: ~", taunt: "ping",
+      weight: 20, pal: PAL.pink, alert: "TICKET OVERLOAD", alert_fr: "SURCHARGE DE BILLETS", who: "helpdesk@gregguu: ~", taunt: "ping",
       lines: [
-        { at: 0.3, text: "new ticket #4812: printer on fire?? URGENT!!!", cue: "ping" },
-        { at: 0.65, text: "new ticket #4813: printer on fire (again)", cue: "ping" },
-        { at: 1.0, text: "new ticket #4814: can't log in", cue: "ping" },
-        { at: 1.35, text: "new ticket #4815: RE: RE: RE: printer", cue: "ping" },
-        { at: 1.7, text: "unassigned ", bar: [1.7, 2.3, 1], fmt: function (p) { return Math.round(347 * p) + " open"; } },
+        { at: 0.3, text: "new ticket #4812: printer on fire?? URGENT!!!", fr: "nouveau billet #4812" + NB + ": imprimante en feu?? URGENT!!!", cue: "ping" },
+        { at: 0.65, text: "new ticket #4813: printer on fire (again)", fr: "nouveau billet #4813" + NB + ": imprimante en feu (encore)", cue: "ping" },
+        { at: 1.0, text: "new ticket #4814: can't log in", fr: "nouveau billet #4814" + NB + ": impossible de me connecter", cue: "ping" },
+        { at: 1.35, text: "new ticket #4815: RE: RE: RE: printer", fr: "nouveau billet #4815" + NB + ": RE: RE: RE: imprimante", cue: "ping" },
+        { at: 1.7, text: "unassigned ", fr: "non assignés ", bar: [1.7, 2.3, 1], fmt: function (p) { return Math.round(347 * p) + " open"; }, fmt_fr: function (p) { return Math.round(347 * p) + " ouverts"; } },
         { at: 4.3, prompt: SB, ptone: "sb", typed: "systembuddy triage --all", cps: 40, ttone: "sbt" },
-        { at: 4.85, text: "merged 112 duplicates, set priority on 235", tone: "dim", cue: "blip" },
-        { at: 5.3, text: "routed  IT 141  HR 38  Ops 56", tone: "dim", cue: "blip" },
-        { at: 5.95, text: "queue ", tone: "good", bar: [5.95, 6.5, 1], btone: "good", fmt: function (p) { return Math.round(347 * (1 - p)) + " open"; } }
+        { at: 4.85, text: "merged 112 duplicates, set priority on 235", fr: "112 doublons fusionnés, priorité fixée pour 235", tone: "dim", cue: "blip" },
+        { at: 5.3, text: "routed  IT 141  HR 38  Ops 56", fr: "envoyés  TI 141  RH 38  Ops 56", tone: "dim", cue: "blip" },
+        { at: 5.95, text: "queue ", fr: "file ", tone: "good", bar: [5.95, 6.5, 1], btone: "good", fmt: function (p) { return Math.round(347 * (1 - p)) + " open"; }, fmt_fr: function (p) { return Math.round(347 * (1 - p)) + " ouverts"; } }
       ],
       read: "Secret found: Ticketing. A flood of duplicate and urgent tickets buried the help desk, until SystemBuddy merged the duplicates, set priorities, sent each one to the right team and emptied the queue.",
-      done: "merged, prioritised and routed 347 tickets"
+      done: "merged, prioritised and routed 347 tickets",
+      read_fr: "Secret trouvé\u00a0: Billets. Une avalanche de billets en double et urgents a enseveli le centre d’assistance, jusqu’à ce que SystemBuddy fusionne les doublons, fixe les priorités, envoie chacun à la bonne équipe et vide la file.",
+      done_fr: "a fusionné, priorisé et réparti 347 billets"
     },
     ops: {
-      weight: 15, pal: PAL.yellow, alert: "BACKUPS FAILING", who: "ops@gregguu: ~", taunt: "error",
+      weight: 15, pal: PAL.yellow, alert: "BACKUPS FAILING", alert_fr: "SAUVEGARDES EN ÉCHEC", who: "ops@gregguu: ~", taunt: "error",
       lines: [
         { at: 0.3, prompt: "ops@gregguu:~$ ", typed: "ls -t /backups | head -1", cps: 52 },
         { at: 0.95, text: "portfolio-2026-10-17.tar.gz", tone: "dim" },
-        { at: 1.3, text: "last backup: 47 days ago", cue: "error" },
-        { at: 1.7, text: "drive /dev/sdb failing ", bar: [1.7, 2.3, 0.94] },
+        { at: 1.3, text: "last backup: 47 days ago", fr: "dernière sauvegarde" + NB + ": il y a 47 jours", cue: "error" },
+        { at: 1.7, text: "drive /dev/sdb failing ", fr: "disque /dev/sdb défaillant ", bar: [1.7, 2.3, 0.94] },
         { at: 4.3, prompt: SB, ptone: "sb", typed: "systemctl status backup.timer", cps: 46, ttone: "sbt" },
         { at: 4.85, text: "backup.timer: inactive (disabled 47 days ago)", tone: "dim", cue: "blip" },
         { at: 5.05, prompt: SB, ptone: "sb", typed: "systemctl enable --now backup.timer", cps: 44, ttone: "sbt" },
-        { at: 5.95, text: "backup complete. next run tonight at 03:00 ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
+        { at: 5.95, text: "backup complete. next run tonight at 03:00 ", fr: "sauvegarde terminée. prochaine exécution cette nuit à 3" + NB + "h ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
       ],
       read: "Secret found: Operations. Backups had been switched off for 47 days and a drive was failing, until SystemBuddy turned the backup timer back on and ran a fresh backup.",
-      done: "turned backups back on and saved a fresh copy"
+      done: "turned backups back on and saved a fresh copy",
+      read_fr: "Secret trouvé\u00a0: Opérations. Les sauvegardes étaient désactivées depuis 47 jours et un disque flanchait, jusqu’à ce que SystemBuddy réactive la minuterie de sauvegarde et lance une sauvegarde fraîche.",
+      done_fr: "a réactivé les sauvegardes et enregistré une copie fraîche"
     },
     hr: {
-      weight: 10, pal: PAL.violet, alert: "ONBOARDING BLOCKED", who: "onboarding@gregguu: ~", taunt: "error",
+      weight: 10, pal: PAL.violet, alert: "ONBOARDING BLOCKED", alert_fr: "INTÉGRATION BLOQUÉE", who: "onboarding@gregguu: ~", taunt: "error",
       lines: [
         { at: 0.3, text: "login: ", typed: "alex", cps: 22 },
         { at: 0.75, text: "Password: ", typed: "********", cps: 30 },
         { at: 1.2, text: "Login incorrect: no account for alex", cue: "error" },
-        { at: 1.55, text: "day one: no account, no laptop, no training", cue: "error" },
+        { at: 1.55, text: "day one: no account, no laptop, no training", fr: "premier jour" + NB + ": pas de compte, pas de portable, pas de formation", cue: "error" },
         { at: 4.3, prompt: SB, ptone: "sb", typed: "onboard alex --role developer", cps: 44, ttone: "sbt" },
-        { at: 4.85, text: "account created, laptop LT-042 assigned", tone: "dim", cue: "blip" },
-        { at: 5.25, text: "training booked for 9:00", tone: "dim", cue: "blip" },
-        { at: 5.95, text: "welcome email sent. alex is ready ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
+        { at: 4.85, text: "account created, laptop LT-042 assigned", fr: "compte créé, portable LT-042 attribué", tone: "dim", cue: "blip" },
+        { at: 5.25, text: "training booked for 9:00", fr: "formation réservée pour 9" + NB + "h", tone: "dim", cue: "blip" },
+        { at: 5.95, text: "welcome email sent. alex is ready ", fr: "courriel de bienvenue envoyé. alex est prêt ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
       ],
       read: "Secret found: HR. A new hire showed up on day one with no account, no laptop and no training, until SystemBuddy set up the account, assigned a laptop, booked training and sent a welcome email.",
-      done: "onboarded a new hire in seconds"
+      done: "onboarded a new hire in seconds",
+      read_fr: "Secret trouvé\u00a0: RH. Une nouvelle recrue est arrivée le premier jour sans compte, sans portable et sans formation, jusqu’à ce que SystemBuddy crée le compte, attribue un portable, réserve la formation et envoie un courriel de bienvenue.",
+      done_fr: "a intégré une nouvelle recrue en quelques secondes"
     }
   };
   var S = SCENES.security;
   var INK0 = { ok: "#7CFFB2", sb: "#5FD7FF", sbt: "#EAFBFF", good: "#7CFFB2", typed: "#FFFFFF" };
   var INK = {};
+  // In bonjour mode (lang.js) the story is told in French: the alerts, what
+  // people type and what SystemBuddy says. Real tool output stays in English.
+  function local(sc) {
+    if (!(window.ggLang && window.ggLang.fr())) return sc;
+    var c = {};
+    for (var k in sc) c[k] = sc[k];
+    c.alert = sc.alert_fr || sc.alert; c.read = sc.read_fr || sc.read; c.done = sc.done_fr || sc.done;
+    c.lines = sc.lines.map(function (ln) {
+      if (!ln.fr && !ln.fmt_fr) return ln;
+      var l = {};
+      for (var k in ln) l[k] = ln[k];
+      if (ln.fr) l.text = ln.fr;
+      if (ln.fmt_fr) l.fmt = ln.fmt_fr;
+      return l;
+    });
+    return c;
+  }
   function useScene(sc) {
+    sc = local(sc);
     S = sc;
     INK = { prompt: sc.pal.pale, text: sc.pal.text, dim: sc.pal.dim, bar: sc.pal.bar };
     for (var k in INK0) INK[k] = INK0[k];
@@ -890,7 +919,7 @@
     ctx.font = "600 " + Math.round(size * 0.24) + "px " + HEAD;
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(220,240,255,0.85)";
-    ctx.fillText("IT • SECURITY • HR • OPERATIONS", x, y + size * 0.48);
+    ctx.fillText(window.ggLang && window.ggLang.fr() ? "TI • SÉCURITÉ • RH • OPÉRATIONS" : "IT • SECURITY • HR • OPERATIONS", x, y + size * 0.48);
     ctx.restore();
   }
 
@@ -1324,7 +1353,7 @@
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(220,240,255,0.85)";
       ctx.fillText("SystemBuddy " + S.done, W / 2, H - 52);
-      ctx.fillText("Click or press any key to go back", W / 2, H - 30);
+      ctx.fillText(window.ggLang && window.ggLang.fr() ? "Cliquez ou appuyez sur une touche pour revenir" : "Click or press any key to go back", W / 2, H - 30);
     }
     paint();
     var tries = 0, wait = setInterval(function () { paint(); if (++tries > 20 || (robo.flat && robo.poses)) clearInterval(wait); }, 150);

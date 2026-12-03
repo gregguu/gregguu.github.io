@@ -15,21 +15,21 @@ scripts:
 
   <div class="wrap field__intro">
     <h1 id="field-title" class="field__name"><span>Gregory</span> <span>Guzman</span></h1>
-    <p class="field__line">CS student at {{ profile.school }}. I make games, code Minecraft plugins and run <a href="{{ profile.links.business }}">SystemBuddy</a>.</p>
+    <p class="field__line" data-fr="Étudiant en informatique au &lt;span style=&quot;white-space: nowrap&quot;&gt;{{ profile.school_fr }}&lt;/span&gt;. Je crée des jeux, je code des plugins Minecraft et je dirige &lt;a href=&quot;{{ profile.links.business }}&quot;&gt;SystemBuddy&lt;/a&gt;.">CS student at {{ profile.school }}. I make games, code Minecraft plugins and run <a href="{{ profile.links.business }}">SystemBuddy</a>.</p>
   </div>
 
-  <ul class="field__rocks" aria-label="Projects">
+  <ul class="field__rocks" aria-label="Projects" data-fr-label="Projets">
     {% for p in projects %}
     {% assign xy = spots[forloop.index0] | split: "," %}
     {% assign xym = spots_m[forloop.index0] | split: "," %}
     <li class="rock" data-rock="{{ p.url }}" style="--x: {{ xy[0] }}%; --y: {{ xy[1] }}%; --mx: {{ xym[0] }}%; --my: {{ xym[1] }}%;">
       <a class="rock__link" href="{{ p.url | relative_url }}">
-        <span class="rock__name">{{ p.title }}<span class="rock__sub">{{ p.tagline }}</span></span>
+        <span class="rock__name"><span{% if p.fr.title %} data-fr="{{ p.fr.title | escape }}"{% endif %}>{{ p.title }}</span><span class="rock__sub"{% if p.fr.tagline %} data-fr="{{ p.fr.tagline | escape }}"{% endif %}>{{ p.tagline }}</span></span>
         <span class="rock__card">
           <span class="rock__cover">{% if p.clip %}<video data-clip="{{ p.clip | relative_url }}" poster="{{ p.clip_poster | relative_url }}" muted loop playsinline preload="none" aria-hidden="true"></video>{% else %}<img src="{{ p.cover | relative_url }}" alt="" width="960" height="600" loading="lazy">{% endif %}</span>
-          <span class="rock__title">{{ p.title }}</span>
-          <span class="rock__tagline">{{ p.tagline }}</span>
-          <span class="rock__open">Open</span>
+          <span class="rock__title"{% if p.fr.title %} data-fr="{{ p.fr.title | escape }}"{% endif %}>{{ p.title }}</span>
+          <span class="rock__tagline"{% if p.fr.tagline %} data-fr="{{ p.fr.tagline | escape }}"{% endif %}>{{ p.tagline }}</span>
+          <span class="rock__open" data-fr="Ouvrir">Open</span>
         </span>
       </a>
     </li>
@@ -37,9 +37,9 @@ scripts:
   </ul>
 
   <div class="field__hud" aria-hidden="true">
-    <span>Hull <b data-hull>3</b></span>
-    <span>Score <b data-score>0</b></span>
-    <span>Best <b data-best>0</b></span>
+    <span><span data-fr="Coque">Hull</span> <b data-hull>3</b></span>
+    <span><span data-fr="Pointage">Score</span> <b data-score>0</b></span>
+    <span><span data-fr="Record">Best</span> <b data-best>0</b></span>
   </div>
   <div class="wizard-say" data-wizard-say hidden>
     <canvas class="wizard-say__face" width="14" height="14" aria-hidden="true"></canvas>
@@ -50,7 +50,7 @@ scripts:
   </div>
   <script type="application/json" data-wizard-tips>{{ site.data.wizard | jsonify }}</script>
   <p class="field__hint" data-hint>
-    <span class="field__hint-mouse">Click an asteroid to blast it open. Move the mouse or press <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to fly.</span>
-    <span class="field__hint-touch">Tap an asteroid to blast it open, or anywhere to fly.</span>
+    <span class="field__hint-mouse" data-fr="Cliquez sur un astéroïde pour le faire éclater. Bougez la souris ou appuyez sur &lt;kbd&gt;W&lt;/kbd&gt;&lt;kbd&gt;A&lt;/kbd&gt;&lt;kbd&gt;S&lt;/kbd&gt;&lt;kbd&gt;D&lt;/kbd&gt; pour voler.">Click an asteroid to blast it open. Move the mouse or press <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to fly.</span>
+    <span class="field__hint-touch" data-fr="Touchez un astéroïde pour le faire éclater, ou n&#39;importe où pour voler.">Tap an asteroid to blast it open, or anywhere to fly.</span>
   </p>
 </section>

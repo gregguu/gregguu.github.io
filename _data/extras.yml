@@ -1,5 +1,6 @@
 # "Beyond the code" on the About page. Keep each line short.
 # Any list left empty is hidden on the site.
+# The *_fr lines are the French versions, for bonjour mode (optional).
 
 # Hackathons, competitions and awards.
 # Example (remove the # signs to use it):
@@ -7,6 +8,8 @@
 #   year: 2026
 #   result: "1st place"
 #   summary: "What your team built, in a few words."
+#   result_fr: "1re place"
+#   summary_fr: "Ce que votre équipe a construit, en quelques mots."
 #   link: "https://devpost.com/..."
 hackathons: []
 
@@ -14,11 +17,18 @@ community:
   - name: Spirit Rift
     link: https://moba.club
     summary: My browser arena game, 1v1 to 5v5, hosted on my own server.
+    summary_fr: Mon jeu d’arène sur navigateur, de 1 contre 1 à 5 contre 5, hébergé sur mon propre serveur.
   - name: Minecraft network
+    name_fr: Réseau Minecraft
     summary: A multi-server RPG network running on my own plugins.
+    summary_fr: Un réseau RPG multiserveur qui fonctionne avec mes propres plugins.
 
 interests:
   - name: Game development
+    name_fr: Développement de jeux
     summary: Small browser games in my spare time.
+    summary_fr: De petits jeux sur navigateur dans mes temps libres.
   - name: Security
+    name_fr: Sécurité
     summary: Offensive and defensive research, TryHackMe, Google's certificate.
+    summary_fr: Recherche offensive et défensive, TryHackMe, le certificat de Google.

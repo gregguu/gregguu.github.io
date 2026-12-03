@@ -7,7 +7,10 @@
  *
  * ` or Esc closes it. Up and down go through what you've typed, Tab finishes
  * a command. Other scripts can open it with ggTerminal.open() (the laptop in
- * the cozy room does).
+ * the cozy room does). On a phone, hold the >_ button in the footer.
+ *
+ * It answers in French in bonjour mode (lang.js), and "bonjour" / "hello"
+ * here switch the whole site, which is the way to do it on a phone.
  */
 (function () {
   "use strict";
@@ -48,9 +51,14 @@
   }
 
   // ---------- commands ----------
+  // L("English", "Français"): the words follow bonjour mode (lang.js)
+  function L(en, fr) { return window.ggLang ? window.ggLang.t(en, fr) : en; }
+  function isFr() { return !!(window.ggLang && window.ggLang.fr()); }
+  var NB = " "; // French puts a non-breaking space before a colon
+
   var CMDS = {
     help: function () {
-      lines([
+      lines(!isFr() ? [
         "Commands:",
         "  whoami        who you are",
         "  about         who Gregory is",
@@ -61,45 +69,71 @@
         "  ticket <msg>  file a ticket with SystemBuddy",
         "  ping <host>   is it up?",
         "  theme         switch day and night",
+        "  bonjour       en français, s'il vous plaît",
         "  history, date, echo, clear, exit",
+        "  sudo hire-gregory"
+      ] : [
+        "Commandes" + NB + ":",
+        "  whoami        qui vous êtes",
+        "  about         qui est Gregory",
+        "  ls            ce qu’il y a ici",
+        "  cat <fichier> lire un fichier (essayez about.txt, skills.txt, flag.txt)",
+        "  projets       la liste des projets (ouvrir <nom> pour en voir un)",
+        "  neofetch      infos système",
+        "  billet <msg>  ouvrir un billet chez SystemBuddy",
+        "  ping <hôte>   est-ce que ça répond?",
+        "  theme         passer du jour à la nuit",
+        "  hello         back to English",
+        "  history, date, echo, effacer, quitter",
         "  sudo hire-gregory"
       ]);
     },
-    whoami: function () { line(flagged() ? "root (you captured the flag. respect.)" : "guest"); },
+    whoami: function () { line(flagged() ? L("root (you captured the flag. respect.)", "root (vous avez capturé le drapeau. respect.)") : L("guest", "invité")); },
     about: function () { CMDS.cat(["about.txt"]); },
     ls: function (args) {
       if (args[0] === "projects" || args[0] === "projects/") return CMDS.projects();
-      if (args[0] === "secrets" || args[0] === "secrets/") return line("ls: cannot open directory 'secrets/': Permission denied. Ask the wizard.", "err");
+      if (args[0] === "secrets" || args[0] === "secrets/") return line(L("ls: cannot open directory 'secrets/': Permission denied. Ask the wizard.", "ls" + NB + ": impossible d’ouvrir le dossier 'secrets/'" + NB + ": permission refusée. Demandez au sorcier."), "err");
       line("about.txt  flag.txt  projects/  secrets/  skills.txt");
     },
     cat: function (args) {
       var f = (args[0] || "").replace(/^\.\//, "");
-      if (!f) return line("cat: missing file name", "err");
-      if (f === "about.txt") return lines([
+      if (!f) return line(L("cat: missing file name", "cat" + NB + ": il manque le nom du fichier"), "err");
+      if (f === "about.txt") return lines(!isFr() ? [
         "Gregory Guzman. Computer Science student at John Abbott College.",
         "Started coding over ten years ago, making plugins for his own Minecraft servers.",
         "Makes games, writes server plugins, and runs SystemBuddy: help desk, IT,",
         "operations and HR in one platform, in English or French."
+      ] : [
+        "Gregory Guzman. Étudiant en informatique au Collège John-Abbott.",
+        "A commencé à coder il y a plus de dix ans, en créant des plugins pour ses propres serveurs Minecraft.",
+        "Crée des jeux, écrit des plugins de serveur et dirige SystemBuddy" + NB + ": centre d’assistance, TI,",
+        "opérations et RH sur une seule plateforme, en anglais ou en français."
       ]);
       if (f === "skills.txt") {
-        if (!data.skills.length) return line("(empty)");
-        return data.skills.forEach(function (g) { line(g.group + ": " + g.items.join(", ")); });
+        if (!data.skills.length) return line(L("(empty)", "(vide)"));
+        var fr = isFr();
+        return data.skills.forEach(function (g) {
+          line((fr && g.group_fr ? g.group_fr + NB : g.group) + ": " + (fr && g.items_fr ? g.items_fr : g.items).join(", "));
+        });
       }
-      if (f === "flag.txt") return lines(["cat: flag.txt: Permission denied", "Real hackers find their own way in. Robots know where."], "err");
-      if (/^secrets\//.test(f)) return line("cat: " + f + ": Permission denied", "err");
-      line("cat: " + f + ": No such file or directory", "err");
+      if (f === "flag.txt") return lines([L("cat: flag.txt: Permission denied", "cat" + NB + ": flag.txt" + NB + ": permission refusée"), L("Real hackers find their own way in. Robots know where.", "Les vrais pirates trouvent leur propre chemin. Les robots savent où.")], "err");
+      if (/^secrets\//.test(f)) return line(L("cat: " + f + ": Permission denied", "cat" + NB + ": " + f + NB + ": permission refusée"), "err");
+      line(L("cat: " + f + ": No such file or directory", "cat" + NB + ": " + f + NB + ": aucun fichier ou dossier de ce nom"), "err");
     },
     projects: function () {
-      if (!data.projects.length) return line("(no projects found)");
-      data.projects.forEach(function (p) { line("  " + p.slug.padEnd(24) + p.title); });
-      line("Type open <name> to go to one.", "dim");
+      if (!data.projects.length) return line(L("(no projects found)", "(aucun projet trouvé)"));
+      var fr = isFr();
+      data.projects.forEach(function (p) { line("  " + p.slug.padEnd(24) + (fr && p.title_fr ? p.title_fr : p.title)); });
+      line(L("Type open <name> to go to one.", "Tapez ouvrir <nom> pour en voir un."), "dim");
     },
     open: function (args) {
       var q = (args.join(" ") || "").toLowerCase();
-      if (!q) return line("open: which one? Try projects.", "err");
-      var hit = data.projects.filter(function (p) { return p.slug.toLowerCase().indexOf(q) === 0 || p.title.toLowerCase().indexOf(q) >= 0; })[0];
-      if (!hit) return line("open: no project called '" + q + "'", "err");
-      line("Opening " + hit.title + "...");
+      if (!q) return line(L("open: which one? Try projects.", "ouvrir" + NB + ": lequel? Essayez projets."), "err");
+      var hit = data.projects.filter(function (p) {
+        return p.slug.toLowerCase().indexOf(q) === 0 || p.title.toLowerCase().indexOf(q) >= 0 || (p.title_fr || "").toLowerCase().indexOf(q) >= 0;
+      })[0];
+      if (!hit) return line(L("open: no project called '" + q + "'", "ouvrir" + NB + ": aucun projet nommé '" + q + "'"), "err");
+      line(L("Opening " + hit.title + "...", "Ouverture de " + (hit.title_fr || hit.title) + "..."));
       setTimeout(function () { go(hit.url); }, 450);
     },
     cd: function (args) {
@@ -109,25 +143,32 @@
     },
     neofetch: function () {
       var dark = document.documentElement.getAttribute("data-theme") === "dark";
-      var gfx = window.ggArt && window.ggArt.detailed && window.ggArt.detailed() ? "detailed" : "simple";
+      var gfx = window.ggArt && window.ggArt.detailed && window.ggArt.detailed() ? L("detailed", "détaillés") : L("simple", "simples");
       var logo = ["  ######   ###### ", " ##       ##      ", " ##  ###  ##  ### ", " ##   ##  ##   ## ", "  ######   ###### "];
-      var info = ["guest@systembuddy", "-----------------", "OS: SystemBuddy OS 26.12", "Host: gregguu.github.io", "Uptime: 10+ years of coding",
-        "Shell: sb-sh 1.0", "Languages: Java, C#, JavaScript, Python, SQL", "Theme: " + (dark ? "night" : "day") + "   Graphics: " + gfx];
+      var info = ["guest@systembuddy", "-----------------", "OS: SystemBuddy OS 26.12", L("Host", "Hôte") + ": gregguu.github.io", L("Uptime: 10+ years of coding", "Disponibilité: plus de 10 ans de code"),
+        "Shell: sb-sh 1.0", L("Languages", "Langages") + ": Java, C#, JavaScript, Python, SQL", L("Theme: ", "Thème: ") + (dark ? L("night", "nuit") : L("day", "jour")) + L("   Graphics: ", "   Graphismes: ") + gfx,
+        L("Language: English", "Langue: français")];
       for (var i = 0; i < Math.max(logo.length, info.length); i++) line((logo[i] || "                  ") + "  " + (info[i] || ""), i < logo.length ? "logo" : null);
     },
     ticket: function (args) {
       var msg = args.join(" ").trim();
-      if (!msg) return line("ticket: describe the problem, e.g. ticket my printer is on fire", "err");
+      if (!msg) return line(L("ticket: describe the problem, e.g. ticket my printer is on fire", "billet" + NB + ": décrivez le problème, par exemple billet mon imprimante est en feu"), "err");
       var low = msg.toLowerCase(), id = "SB-" + (4000 + Math.floor(Math.random() * 6000));
-      var pri = /down|outage|fire|hack|breach|virus|urgent|asap|broken|crash/.test(low) ? "P1 (urgent)" : /slow|error|bug|fail|can't|cannot/.test(low) ? "P2 (high)" : "P3 (normal)";
-      var team = /printer|laptop|wifi|password|login|vpn|computer|mouse|keyboard/.test(low) ? "IT" : /pay|vacation|hire|onboard|leave|benefit/.test(low) ? "HR" : /backup|server|deploy|disk|database/.test(low) ? "Operations" : /hack|virus|phish|breach|password/.test(low) ? "Security" : "Service desk";
-      if (/printer/.test(low)) pri = "P4 (it's always the printer)";
+      // the keywords understand both languages
+      var urgent = /down|outage|fire|hack|breach|virus|urgent|asap|broken|crash|panne|feu|piratage|brisé|plant/.test(low);
+      var high = /slow|error|bug|fail|can't|cannot|lent|erreur|échec|impossible|marche pas/.test(low);
+      var pri = urgent ? L("P1 (urgent)", "P1 (urgent)") : high ? L("P2 (high)", "P2 (élevée)") : L("P3 (normal)", "P3 (normale)");
+      var team = /printer|laptop|wifi|password|login|vpn|computer|mouse|keyboard|imprimante|portable|mot de passe|connexion|ordinateur|souris|clavier/.test(low) ? L("IT", "TI")
+        : /pay|vacation|hire|onboard|leave|benefit|paie|vacances|embauche|congé|avantage/.test(low) ? L("HR", "RH")
+        : /backup|server|deploy|disk|database|sauvegarde|serveur|déploie|disque|base de données/.test(low) ? L("Operations", "Opérations")
+        : /hack|virus|phish|breach|password|piratage|hameçon|mot de passe/.test(low) ? L("Security", "Sécurité") : L("Service desk", "Centre de services");
+      if (/printer|imprimante/.test(low)) pri = L("P4 (it's always the printer)", "P4 (c’est toujours l’imprimante)");
       slowly([
-        ["Creating ticket " + id + "...", "dim"],
-        ["Checking for duplicates... none found.", "dim"],
-        ["Priority: " + pri],
-        ["Routed to: " + team],
-        ["Ticket " + id + " is open. SystemBuddy is on it.", "ok"]
+        [L("Creating ticket " + id + "...", "Création du billet " + id + "..."), "dim"],
+        [L("Checking for duplicates... none found.", "Recherche de doublons... aucun trouvé."), "dim"],
+        [L("Priority: ", "Priorité" + NB + ": ") + pri],
+        [L("Routed to: ", "Envoyé à" + NB + ": ") + team],
+        [L("Ticket " + id + " is open. SystemBuddy is on it.", "Le billet " + id + " est ouvert. SystemBuddy s’en occupe."), "ok"]
       ], 260);
     },
     ping: function (args) {
@@ -139,44 +180,61 @@
     },
     theme: function () {
       var b = document.querySelector("button.theme-toggle");
-      if (!b) return line("theme: no switch here", "err");
-      line("Switching the lights...");
+      if (!b) return line(L("theme: no switch here", "theme" + NB + ": pas d’interrupteur ici"), "err");
+      line(L("Switching the lights...", "On change l’éclairage..."));
       close();
       setTimeout(function () { b.click(); }, 120);
     },
-    date: function () { line(new Date().toString()); },
+    date: function () { line(isFr() ? new Date().toLocaleString("fr-CA", { dateStyle: "full", timeStyle: "medium" }) : new Date().toString()); },
     echo: function (args) { line(args.join(" ")); },
     history: function () { hist.forEach(function (h, i) { line("  " + (i + 1) + "  " + h); }); },
     clear: function () { out.textContent = ""; },
     exit: function () { close(); },
     sudo: function (args) {
       var what = args.join(" ").toLowerCase().replace(/\s+/g, "-");
-      if (what === "hire-gregory" || what === "hire-greg" || what === "hire") {
+      if (what === "hire-gregory" || what === "hire-greg" || what === "hire" || what === "embaucher-gregory") {
         slowly([
-          ["[sudo] password for guest: ********", "dim"],
-          ["Checking credentials... granted.", "dim"],
-          ["Excellent choice. Opening the contact page...", "ok"]
+          [L("[sudo] password for guest: ********", "[sudo] mot de passe de invité" + NB + ": ********"), "dim"],
+          [L("Checking credentials... granted.", "Vérification des accès... autorisé."), "dim"],
+          [L("Excellent choice. Opening the contact page...", "Excellent choix. Ouverture de la page de contact..."), "ok"]
         ], 420, function () { setTimeout(function () { go(data.contact || "/contact/"); }, 500); });
         return;
       }
-      if (/^rm-+rf/.test(what)) return lines(["Nice try.", "SystemBuddy already put everything back."], "err");
-      lines(["guest is not in the sudoers file. This incident will be reported.", "(Except: sudo hire-gregory. That one always works.)"], "err");
+      if (/^rm-+rf/.test(what)) return lines([L("Nice try.", "Bel essai."), L("SystemBuddy already put everything back.", "SystemBuddy a déjà tout remis en place.")], "err");
+      lines([L("guest is not in the sudoers file. This incident will be reported.", "invité ne figure pas dans le fichier sudoers. Cet incident sera signalé."), L("(Except: sudo hire-gregory. That one always works.)", "(Sauf" + NB + ": sudo hire-gregory. Celle-là marche toujours.)")], "err");
     },
     rm: function (args) {
-      if (args.join(" ").indexOf("-rf") >= 0) return lines(["rm: permission denied", "Nice try. SystemBuddy is watching."], "err");
-      line("rm: permission denied", "err");
+      if (args.join(" ").indexOf("-rf") >= 0) return lines([L("rm: permission denied", "rm" + NB + ": permission refusée"), L("Nice try. SystemBuddy is watching.", "Bel essai. SystemBuddy vous surveille.")], "err");
+      line(L("rm: permission denied", "rm" + NB + ": permission refusée"), "err");
     },
-    hello: function () { line("Hi! Type help to see what I can do."); },
-    coffee: function () { slowly([["Brewing...", "dim"], ["Brewing...", "dim"], ["Coffee ready. Back to coding.", "ok"]], 500); },
-    wizard: function () { line("He's on the home page. Fly into him, if you can catch him."); },
+    // bonjour and hello switch the whole site's language (lang.js); on a phone this is the way in
+    bonjour: function () {
+      if (!window.ggLang) return line("Bonjour!");
+      if (window.ggLang.fr()) return line("Bonjour! On parle déjà français. (Tapez hello pour l’anglais.)");
+      window.ggLang.set("fr");
+      lines(["Bonjour! Le site est maintenant en français.", "Tapez aide pour voir les commandes, ou hello pour revenir à l’anglais."], "ok");
+    },
+    hello: function () {
+      if (window.ggLang && window.ggLang.fr()) {
+        window.ggLang.set("en");
+        return lines(["Hello! The site's back in English.", "Type help to see what I can do."], "ok");
+      }
+      line("Hi! Type help to see what I can do.");
+    },
+    coffee: function () { slowly([[L("Brewing...", "Infusion..."), "dim"], [L("Brewing...", "Infusion..."), "dim"], [L("Coffee ready. Back to coding.", "Café prêt. On retourne coder."), "ok"]], 500); },
+    wizard: function () { line(L("He's on the home page. Fly into him, if you can catch him.", "Il est sur la page d’accueil. Foncez sur lui, si vous arrivez à l’attraper.")); },
     dog: function () {
-      line("Woof. He shows up when he wants to. Be quick.");
+      line(L("Woof. He shows up when he wants to. Be quick.", "Wouf. Il arrive quand ça lui chante. Soyez rapide."));
       if (window.ggDog) setTimeout(function () { close(); window.ggDog.come(); }, 900);
     },
-    man: function (args) { line(args[0] ? "No manual entry for " + args[0] + ". Try help." : "What manual page do you want?"); },
-    uptime: function () { line("up 10+ years, 1 user, load average: coffee, coffee, coffee"); }
+    man: function (args) { line(args[0] ? L("No manual entry for " + args[0] + ". Try help.", "Aucune page de manuel pour " + args[0] + ". Essayez aide.") : L("What manual page do you want?", "Quelle page de manuel voulez-vous?")); },
+    uptime: function () { line(L("up 10+ years, 1 user, load average: coffee, coffee, coffee", "en marche depuis plus de 10 ans, 1 utilisateur, charge moyenne" + NB + ": café, café, café")); }
   };
   CMDS.hi = CMDS.hello; CMDS.quit = CMDS.exit; CMDS.cls = CMDS.clear; CMDS.dir = CMDS.ls; CMDS.type = CMDS.cat;
+  // French names for the same commands
+  CMDS.aide = CMDS.help; CMDS.projets = CMDS.projects; CMDS.ouvrir = CMDS.open; CMDS.effacer = CMDS.clear; CMDS.quitter = CMDS.exit;
+  CMDS.billet = CMDS.ticket; CMDS.cafe = CMDS.coffee; CMDS["café"] = CMDS.coffee; CMDS.chien = CMDS.dog; CMDS.sorcier = CMDS.wizard;
+  CMDS.salut = CMDS.bonjour; CMDS.historique = CMDS.history; CMDS.propos = CMDS.about;
 
   function run(raw) {
     if (busy) { queue.push(raw); return; }
@@ -187,7 +245,7 @@
     var parts = text.split(/\s+/), name = parts.shift().toLowerCase();
     if (name === "rm" && /-rf/.test(text) && /\//.test(text)) return CMDS.sudo(["rm", "-rf"]);
     var fn = CMDS[name];
-    if (fn) fn(parts); else line("sb: command not found: " + name + ". Try help.", "err");
+    if (fn) fn(parts); else line(L("sb: command not found: " + name + ". Try help.", "sb" + NB + ": commande introuvable" + NB + ": " + name + ". Essayez aide."), "err");
   }
 
   // ---------- the panel ----------
@@ -195,10 +253,10 @@
     el = document.createElement("div");
     el.className = "term";
     el.setAttribute("role", "dialog");
-    el.setAttribute("aria-label", "SystemBuddy terminal");
+    el.setAttribute("aria-label", L("SystemBuddy terminal", "Terminal SystemBuddy"));
     el.hidden = true;
     el.innerHTML = '<div class="term__bar"><span class="term__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term__title">systembuddy: ~ (sb-sh)</span>' +
-      '<button class="term__close" type="button" aria-label="Close the terminal">Esc</button></div>' +
+      '<button class="term__close" type="button" aria-label="' + L("Close the terminal", "Fermer le terminal") + '">Esc</button></div>' +
       '<div class="term__out" aria-live="polite"></div>' +
       '<form class="term__form"><label class="term__prompt" for="term-in">' + PROMPT + '</label>' +
       '<input id="term-in" class="term__in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></form>';
@@ -220,7 +278,7 @@
       else if (e.key === "l" && e.ctrlKey) { e.preventDefault(); out.textContent = ""; }
       else if (e.key.length === 1) sfx("key", { gain: 0.25 });
     });
-    lines(["SystemBuddy OS 26.12 (sb-sh). Made up, just for fun.", "Type help to see the commands."], "dim");
+    lines([L("SystemBuddy OS 26.12 (sb-sh). Made up, just for fun.", "SystemBuddy OS 26.12 (sb-sh). Inventé, juste pour le plaisir."), L("Type help to see the commands.", "Tapez aide pour voir les commandes.")], "dim");
   }
   function openTerm() {
     if (open) return;
@@ -251,6 +309,22 @@
       if (open) close(); else openTerm();
     }
   });
+
+  // On a phone there's no backtick key: holding the >_ button in the footer
+  // opens the terminal instead (a quick tap still plays its own secret).
+  var hold = 0, held = false;
+  document.addEventListener("pointerdown", function (e) {
+    var b = e.target.closest && e.target.closest("[data-breach]");
+    if (!b) return;
+    held = false;
+    clearTimeout(hold);
+    hold = setTimeout(function () { held = true; if (navigator.vibrate) navigator.vibrate(12); openTerm(); }, 650);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { document.addEventListener(t, function () { clearTimeout(hold); }, true); });
+  document.addEventListener("click", function (e) {
+    if (held && e.target.closest && e.target.closest("[data-breach]")) { e.preventDefault(); e.stopImmediatePropagation(); held = false; }
+  }, true);
+  document.addEventListener("contextmenu", function (e) { if (e.target.closest && e.target.closest("[data-breach]")) e.preventDefault(); });
 
   window.ggTerminal = { open: openTerm, close: close, isOpen: function () { return open; } };
 })();

@@ -1,13 +1,21 @@
 # "How I got here" on the About page, in order. Keep each line short.
+# The *_fr lines are the same thing in French, for bonjour mode.
 
 - title: Minecraft
   when: 10+ years ago
+  when_fr: Il y a plus de 10 ans
   text: Started coding plugins for my own servers. Still do.
+  text_fr: J’ai commencé à coder des plugins pour mes propres serveurs. Je le fais encore.
 
 - title: John Abbott College
+  title_fr: Collège John-Abbott
   when: Now
+  when_fr: Aujourd’hui
   text: Computer Science. Games, web, mobile, databases, teamwork.
+  text_fr: Informatique. Jeux, Web, mobile, bases de données, travail d’équipe.
 
 - title: SystemBuddy
   when: Now
+  when_fr: Aujourd’hui
   text: My own business, an IT service and operations platform.
+  text_fr: Ma propre entreprise, une plateforme de services et d’opérations TI.

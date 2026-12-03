@@ -99,14 +99,17 @@
     each(flows, function (f) { each(f.children, function (c) { part(c); pieces.push(c); }); });
     watch(pieces, function (el, k) { show(el, k * 0.07, "part-in"); });
 
-    // Numbers count up to their value (keeping the commas and the "+")
+    // Numbers count up to their value (keeping the "+" and the thousands
+    // separator: a comma in English, a space in French)
     watch(counts, function (el) {
-      var text = el.textContent, m = text.match(/\d[\d,]*/);
+      var text = el.textContent, m = text.match(/\d(?:[\d,\u00a0\u202f ]*\d)?/);
       if (!m) return;
-      var goal = parseInt(m[0].replace(/,/g, ""), 10), t0 = performance.now(), comma = m[0].indexOf(",") >= 0;
+      var goal = parseInt(m[0].replace(/\D/g, ""), 10), t0 = performance.now();
+      var sep = m[0].indexOf(",") >= 0 ? "," : /[\u00a0\u202f ]/.test(m[0]) ? "\u00a0" : "";
+      function fmt(v) { return sep ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, sep) : String(v); }
       (function tick(now) {
         var k = Math.min(1, (now - t0) / 900), v = Math.round(goal * (1 - Math.pow(1 - k, 3)));
-        el.textContent = text.slice(0, m.index) + (comma ? v.toLocaleString("en-US") : v) + text.slice(m.index + m[0].length);
+        el.textContent = text.slice(0, m.index) + fmt(v) + text.slice(m.index + m[0].length);
         if (k < 1) requestAnimationFrame(tick); else el.textContent = text;
       })(t0);
     });

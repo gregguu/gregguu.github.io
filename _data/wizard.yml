@@ -11,68 +11,117 @@
 #
 # An entry can also have hours: [from, to] (24-hour clock, the visitor's
 # time). It's only said in those hours, and before anything else.
+#
+# fr: is the same tips in French, said instead when the site is in French
+# (bonjour mode, lang.js). An entry without fr: keeps its English tips.
 
 - id: lost
   tips:
     - "Seek out a page that does not exist, young pilot, and watch the glass give way."
     - "Even a wrong address leads somewhere. Type a page that isn't there and see what breaks."
+  fr:
+    - "Cherchez une page qui n’existe pas, jeune pilote, et regardez la vitre céder."
+    - "Même une mauvaise adresse mène quelque part. Tapez une page qui n’existe pas et voyez ce qui se brise."
 
 - id: mining
   tips:
     - "Every page but this one is built of blocks. Hold your click on an empty spot, and dig."
     - "Away from this sky, the pages are made of blocks. Press and hold on empty space to mine one."
+  fr:
+    - "Toutes les pages sauf celle-ci sont faites de blocs. Maintenez votre clic sur un espace vide, et creusez."
+    - "Loin de ce ciel, les pages sont faites de blocs. Appuyez longuement sur un espace vide pour en miner un."
 
 - id: secret
   tips:
     - "At the bottom of every page a faint >_ waits. Press it. Five tales live there, some rarer than others."
     - "Look past the last line of any page for a dim >_. Click it, and trouble finds you."
+  fr:
+    - "Au bas de chaque page attend un pâle >_. Appuyez dessus. Cinq histoires y vivent, certaines plus rares que d’autres."
+    - "Regardez après la dernière ligne de n’importe quelle page : un >_ discret vous attend. Cliquez, et les ennuis vous trouveront."
 
 - id: shuriken
   tips:
     - "Flip day into night with the switch up top, and a spinning blade cuts the sky in two."
     - "The little sky switch in the corner hides a thrown star. Change the light and watch."
+  fr:
+    - "Changez le jour en nuit avec l’interrupteur en haut, et une lame tournoyante fendra le ciel en deux."
+    - "Le petit interrupteur du ciel, dans le coin, cache une étoile de lancer. Changez la lumière et regardez."
 
 - id: logo
   tips:
     - "Knock on the GG at the top five times, quickly, and watch it fall to pieces."
     - "That little GG up in the corner is not as solid as it looks. Click it five times, fast."
+  fr:
+    - "Frappez cinq fois sur le GG en haut, rapidement, et regardez-le tomber en morceaux."
+    - "Ce petit GG dans le coin n’est pas aussi solide qu’il en a l’air. Cliquez dessus cinq fois, vite."
 
 - id: console
   tips:
     - "Builders leave notes where only builders look. Open your browser's developer console."
     - "Some words are hidden in the console. Press F12 and read."
+  fr:
+    - "Les bâtisseurs laissent des notes là où seuls les bâtisseurs regardent. Ouvrez la console de développement de votre navigateur."
+    - "Des mots se cachent dans la console. Appuyez sur F12 et lisez."
 
 - id: nap
   tips:
     - "Leave the ship alone for a minute. Even pilots need sleep."
     - "Stop flying for a while and your ship will nod off. Any key wakes it."
+  fr:
+    - "Laissez le vaisseau tranquille une minute. Même les pilotes ont besoin de sommeil."
+    - "Arrêtez de voler un moment et votre vaisseau s’assoupira. N’importe quelle touche le réveille."
 
 - id: terminal
   tips:
     - "Press the key left of the 1, the little backtick, and a terminal answers. Type help."
     - "SystemBuddy listens on the backtick key. Try sudo hire-gregory, if you dare."
+  fr:
+    - "Appuyez sur la touche à gauche du 1, le petit accent grave, et un terminal vous répondra. Tapez aide."
+    - "SystemBuddy écoute la touche de l’accent grave. Essayez sudo hire-gregory, si vous l’osez."
 
 - id: vault
   tips:
     - "There is a vault on this site that no page links to. The robots know where it is."
     - "Hackers start with robots.txt. Then they read the source. Then they decode."
+  fr:
+    - "Il y a sur ce site un coffre-fort vers lequel aucune page ne mène. Les robots savent où il se trouve."
+    - "Les pirates commencent par robots.txt. Puis ils lisent le code source. Puis ils décodent."
 
 - id: power
   tips:
     - "Blast enough rocks to pass nine thousand points, and feel the power."
     - "Score over nine thousand in this sky and something wonderful happens."
+  fr:
+    - "Pulvérisez assez de rochers pour dépasser neuf mille points, et sentez la puissance."
+    - "Dépassez neuf mille points dans ce ciel et quelque chose de merveilleux arrivera."
 
 - id: dog
   tips:
     - "A black hound wanders these pages now and then. Be quick: catch him, and he'll show you where he sleeps."
     - "Keep an eye on the bottom of the page. A black dog trots by sometimes. He doesn't wait."
+  fr:
+    - "Un chien noir passe sur ces pages de temps en temps. Soyez rapide : attrapez-le, et il vous montrera où il dort."
+    - "Gardez un œil sur le bas de la page. Un chien noir y trotte parfois. Il n’attend pas."
 
 - id: cozy
   tips:
     - "In the dog's room, nine things answer a touch. Find them all and he'll dance for you."
     - "The cozy room keeps its own clock: yours. Visit by night and the candles are lit."
+  fr:
+    - "Dans le coin douillet du chien, neuf choses répondent quand on les touche. Trouvez-les toutes et il dansera pour vous."
+    - "Le coin douillet suit sa propre horloge : la vôtre. Venez la nuit, et les chandelles seront allumées."
+
+- id: bonjour
+  tips:
+    - "This site speaks two tongues. Type bonjour anywhere, not in a box, and it answers in French."
+    - "Greet the page in French, young pilot. Just type bonjour."
+  fr:
+    - "Ce site parle deux langues. Tapez hello n’importe où, et il revient à l’anglais."
+    - "Vous parlez déjà français, jeune pilote. Pour l’anglais, tapez simplement hello."
 
 - id: night
   hours: [0, 5]
   tips:
     - "Go to sleep, young pilot."
+  fr:
+    - "Allez dormir, jeune pilote."

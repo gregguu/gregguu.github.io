@@ -6,13 +6,19 @@ first_name: Gregory
 last_name: Guzman
 school: John Abbott College
 program: Computer Science
+# The same in French (bonjour mode)
+school_fr: Collège John-Abbott
+program_fr: Informatique
 
 # Courses outside of college, shown under Education on the About page
 courses:
   - name: TryHackMe
     detail: hands-on cybersecurity labs
+    detail_fr: laboratoires pratiques en cybersécurité
   - name: Google Cybersecurity Certificate
+    name_fr: Certificat en cybersécurité de Google
     detail: Coursera, in progress
+    detail_fr: Coursera, en cours
 
 links:
   github: https://github.com/gregguu

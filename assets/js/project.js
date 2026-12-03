@@ -105,7 +105,7 @@
     if (zoomable.length && typeof HTMLDialogElement === "function") {
       var dialog = document.createElement("dialog");
       dialog.className = "lightbox";
-      dialog.setAttribute("aria-label", "Full-size image");
+      dialog.setAttribute("aria-label", window.ggLang ? window.ggLang.t("Full-size image", "Image en taille réelle") : "Full-size image");
       var big = document.createElement("img");
       dialog.appendChild(big);
       document.body.appendChild(dialog);
@@ -116,7 +116,7 @@
       Array.prototype.forEach.call(zoomable, function (img) {
         img.tabIndex = 0;
         img.setAttribute("role", "button");
-        img.setAttribute("aria-label", "Open full size: " + (img.alt || "image"));
+        img.setAttribute("aria-label", (window.ggLang && window.ggLang.fr() ? "Voir en taille réelle\u00a0: " : "Open full size: ") + (img.alt || "image"));
         var open = function () {
           big.src = img.currentSrc || img.src;
           big.alt = img.alt;

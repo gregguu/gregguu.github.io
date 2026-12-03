@@ -1,16 +1,16 @@
 <header class="site-header">
   <div class="wrap site-header__inner">
-    <a class="wordmark" href="{{ '/' | relative_url }}" aria-label="{{ site.data.profile.name }}, home"><img class="wordmark__logo" src="{{ '/assets/img/favicon.svg' | relative_url }}?v=gg" alt="" width="30" height="30"><span class="wordmark__name">{{ site.data.profile.name }}</span></a>
+    <a class="wordmark" href="{{ '/' | relative_url }}" aria-label="{{ site.data.profile.name }}, home" data-fr-label="{{ site.data.profile.name }}, accueil"><img class="wordmark__logo" src="{{ '/assets/img/favicon.svg' | relative_url }}?v=gg" alt="" width="30" height="30"><span class="wordmark__name">{{ site.data.profile.name }}</span></a>
     <div class="site-header__end">
-      <nav class="site-nav" aria-label="Main">
+      <nav class="site-nav" aria-label="Main" data-fr-label="Principal">
         <ul>
-          <li><a href="{{ '/#projects' | relative_url }}"{% if page.collection == 'projects' %} aria-current="true"{% endif %}>Projects</a></li>
-          <li><a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a></li>
+          <li><a href="{{ '/#projects' | relative_url }}"{% if page.collection == 'projects' %} aria-current="true"{% endif %} data-fr="Projets">Projects</a></li>
+          <li><a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %} data-fr="À propos">About</a></li>
           <li><a href="{{ '/contact/' | relative_url }}"{% if page.url == '/contact/' %} aria-current="page"{% endif %}>Contact</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-pressed="false" hidden>
-        <span class="visually-hidden">Dark mode</span>
+        <span class="visually-hidden" data-fr="Mode sombre">Dark mode</span>
         <span class="tt" aria-hidden="true">
           <span class="tt__night"></span>
           <span class="tt__stars"><i></i><i></i><i></i><i></i><i></i></span>
@@ -31,37 +31,37 @@
   <div class="menu__top">
     <p class="menu__title" id="menu-title">Menu</p>
     <button class="menu__close" type="button" data-menu-close>
-      <span class="visually-hidden">Close menu</span>
+      <span class="visually-hidden" data-fr="Fermer le menu">Close menu</span>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
     </button>
   </div>
   <nav class="menu__section" aria-labelledby="menu-pages">
     <h2 class="menu__heading" id="menu-pages">Pages</h2>
     <ul class="menu__pages">
-      <li><a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>Home</a></li>
-      <li><a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a></li>
+      <li><a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %} data-fr="Accueil">Home</a></li>
+      <li><a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %} data-fr="À propos">About</a></li>
       <li><a href="{{ '/contact/' | relative_url }}"{% if page.url == '/contact/' %} aria-current="page"{% endif %}>Contact</a></li>
     </ul>
   </nav>
   <nav class="menu__section" aria-labelledby="menu-projects">
-    <h2 class="menu__heading" id="menu-projects">Projects</h2>
+    <h2 class="menu__heading" id="menu-projects" data-fr="Projets">Projects</h2>
     <ul class="menu__projects">
       {% for p in menu_projects %}
       <li>
         <a href="{{ p.url | relative_url }}"{% if page.url == p.url %} aria-current="page"{% endif %}>
           <span class="menu__thumb"><img src="{{ p.cover | relative_url }}" alt="" width="96" height="60" loading="lazy"></span>
-          <span class="menu__text"><span class="menu__name">{{ p.title }}</span><span class="menu__tag">{{ p.tagline }}</span></span>
+          <span class="menu__text"><span class="menu__name"{% if p.fr.title %} data-fr="{{ p.fr.title | escape }}"{% endif %}>{{ p.title }}</span><span class="menu__tag"{% if p.fr.tagline %} data-fr="{{ p.fr.tagline | escape }}"{% endif %}>{{ p.tagline }}</span></span>
         </a>
       </li>
       {% endfor %}
     </ul>
   </nav>
   <div class="menu__section">
-    <h2 class="menu__heading">Settings</h2>
+    <h2 class="menu__heading" data-fr="Réglages">Settings</h2>
     <button class="setting" type="button" role="switch" aria-checked="false" data-theme-setting>
       <span class="setting__text">
-        <span class="setting__label">Dark mode</span>
-        <span class="setting__hint">Day or night sky</span>
+        <span class="setting__label" data-fr="Mode sombre">Dark mode</span>
+        <span class="setting__hint" data-fr="Ciel de jour ou de nuit">Day or night sky</span>
       </span>
       <span class="theme-toggle theme-toggle--inline" aria-hidden="true">
         <span class="tt">
@@ -75,7 +75,7 @@
     <button class="setting" type="button" role="switch" aria-checked="true" data-setting-warp>
       <span class="setting__text">
         <span class="setting__label">Animations</span>
-        <span class="setting__hint">The warp, the shuriken, mining, asteroids and explosions</span>
+        <span class="setting__hint" data-fr="Le saut spatial, le shuriken, le minage, les astéroïdes et les explosions">The warp, the shuriken, mining, asteroids and explosions</span>
       </span>
       <span class="warp-switch" aria-hidden="true">
         <span class="ws__streaks"><i></i><i></i><i></i><i></i><i></i><i></i></span>
@@ -88,8 +88,8 @@
     </button>
     <button class="setting" type="button" role="switch" aria-checked="true" data-setting-gfx>
       <span class="setting__text">
-        <span class="setting__label">Detailed graphics</span>
-        <span class="setting__hint">Pixel art, or simple shapes</span>
+        <span class="setting__label" data-fr="Graphismes détaillés">Detailed graphics</span>
+        <span class="setting__hint" data-fr="Pixel art ou formes simples">Pixel art, or simple shapes</span>
       </span>
       <span class="gfx-switch" aria-hidden="true">
         <span class="gs__grid"></span>
@@ -101,8 +101,8 @@
     </button>
     <button class="setting" type="button" role="switch" aria-checked="true" data-setting-sound>
       <span class="setting__text">
-        <span class="setting__label">Sound</span>
-        <span class="setting__hint">Ship, portal and menu effects</span>
+        <span class="setting__label" data-fr="Son">Sound</span>
+        <span class="setting__hint" data-fr="Effets du vaisseau, du portail et du menu">Ship, portal and menu effects</span>
       </span>
       <span class="sound-switch" aria-hidden="true">
         <span class="ss__bars"><i></i><i></i><i></i><i></i><i></i></span>

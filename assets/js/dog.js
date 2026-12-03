@@ -87,7 +87,7 @@
     var el = document.createElement("button");
     el.type = "button";
     el.className = "dog";
-    el.setAttribute("aria-label", "A black Lab is trotting by. Catch him!");
+    el.setAttribute("aria-label", window.ggLang ? window.ggLang.t("A black Lab is trotting by. Catch him!", "Un labrador noir passe en trottinant. Attrapez-le!") : "A black Lab is trotting by. Catch him!");
     var cv = document.createElement("canvas");
     cv.width = FW; cv.height = FH;
     cv.style.width = FW * S + "px";

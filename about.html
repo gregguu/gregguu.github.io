@@ -1,25 +1,27 @@
 ---
 layout: default
 title: About
+title_fr: À propos
 permalink: /about/
 description: Gregory Guzman, Computer Science student at John Abbott College and founder of SystemBuddy.
 ---
 {% assign profile = site.data.profile %}
 {% assign extras = site.data.extras %}
+{%- capture lede_fr -%}Je suis étudiant en {{ profile.program_fr | downcase }} au {{ profile.school_fr }}. J’écris des plugins pour des serveurs Minecraft, je crée des jeux et je dirige ma propre entreprise, <a href="{{ profile.links.business }}">SystemBuddy</a>.{%- endcapture -%}
 <article class="wrap about">
   <header class="page-head">
-    <h1>About me</h1>
-    <p class="lede">I'm a {{ profile.program }} student at {{ profile.school }}. I write plugins for Minecraft servers, make games, and run my own business, <a href="{{ profile.links.business }}">SystemBuddy</a>.</p>
+    <h1 data-fr="À propos de moi">About me</h1>
+    <p class="lede" data-fr="{{ lede_fr | escape }}">I'm a {{ profile.program }} student at {{ profile.school }}. I write plugins for Minecraft servers, make games, and run my own business, <a href="{{ profile.links.business }}">SystemBuddy</a>.</p>
   </header>
 
   <section class="about__block" data-reveal aria-labelledby="path-title">
-    <h2 id="path-title">How I got here</h2>
+    <h2 id="path-title" data-fr="Mon parcours">How I got here</h2>
     <ol class="path">
       {% for step in site.data.path %}
       <li>
-        <p class="path__when">{{ step.when }}</p>
-        <h3>{{ step.title }}</h3>
-        <p>{{ step.text }}</p>
+        <p class="path__when"{% if step.when_fr %} data-fr="{{ step.when_fr | escape }}"{% endif %}>{{ step.when }}</p>
+        <h3{% if step.title_fr %} data-fr="{{ step.title_fr | escape }}"{% endif %}>{{ step.title }}</h3>
+        <p{% if step.text_fr %} data-fr="{{ step.text_fr | escape }}"{% endif %}>{{ step.text }}</p>
       </li>
       {% endfor %}
     </ol>
@@ -28,49 +30,49 @@ description: Gregory Guzman, Computer Science student at John Abbott College and
   <section class="about__block" data-reveal aria-labelledby="sb-title">
     <h2 id="sb-title">SystemBuddy</h2>
     <div>
-      <p class="about__short">My business: help desk, IT operations and HR in one platform, in English or French.</p>
+      <p class="about__short" data-fr="Mon entreprise&nbsp;: centre d’assistance, opérations TI et RH sur une seule plateforme, en anglais ou en français.">My business: help desk, IT operations and HR in one platform, in English or French.</p>
       <ul class="keys">
-        <li>Service desk</li>
-        <li>IT operations</li>
-        <li>People and HR</li>
-        <li>Security checks</li>
+        <li data-fr="Centre de services">Service desk</li>
+        <li data-fr="Opérations TI">IT operations</li>
+        <li data-fr="Personnel et RH">People and HR</li>
+        <li data-fr="Vérifications de sécurité">Security checks</li>
       </ul>
       <p class="about__link"><a href="{{ profile.links.business }}">systembuddy.net</a></p>
     </div>
   </section>
 
   <section class="about__block" data-reveal aria-labelledby="skills-title">
-    <h2 id="skills-title">Skills</h2>
+    <h2 id="skills-title" data-fr="Compétences">Skills</h2>
     <dl class="skills">
       {% for group in site.data.skills %}
       <div>
-        <dt>{{ group.group }}</dt>
-        <dd><ul class="keys">{% for item in group.items %}<li>{{ item }}</li>{% endfor %}</ul></dd>
+        <dt{% if group.group_fr %} data-fr="{{ group.group_fr | escape }}"{% endif %}>{{ group.group }}</dt>
+        <dd><ul class="keys">{% for item in group.items %}{% assign item_fr = group.items_fr[forloop.index0] %}<li{% if item_fr and item_fr != item %} data-fr="{{ item_fr | escape }}"{% endif %}>{{ item }}</li>{% endfor %}</ul></dd>
       </div>
       {% endfor %}
     </dl>
   </section>
 
   <section class="about__block" data-reveal aria-labelledby="beyond-title">
-    <h2 id="beyond-title">Beyond class</h2>
+    <h2 id="beyond-title" data-fr="Hors des cours">Beyond class</h2>
     <ul class="beyond">
       {% for h in extras.hackathons %}
-      <li><strong>{% if h.link and h.link != "" %}<a href="{{ h.link }}">{{ h.name }}</a>{% else %}{{ h.name }}{% endif %}</strong> <span>{{ h.result }}, {{ h.year }}. {{ h.summary }}</span></li>
+      <li><strong>{% if h.link and h.link != "" %}<a href="{{ h.link }}">{{ h.name }}</a>{% else %}{{ h.name }}{% endif %}</strong> <span{% if h.summary_fr %} data-fr="{{ h.result_fr | default: h.result | escape }}, {{ h.year }}. {{ h.summary_fr | escape }}"{% endif %}>{{ h.result }}, {{ h.year }}. {{ h.summary }}</span></li>
       {% endfor %}
       {% for c in extras.community %}
-      <li><strong>{% if c.link %}<a href="{{ c.link }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</strong> <span>{{ c.summary }}</span></li>
+      <li><strong{% if c.name_fr %} data-fr="{% if c.link %}&lt;a href=&quot;{{ c.link }}&quot;&gt;{{ c.name_fr }}&lt;/a&gt;{% else %}{{ c.name_fr }}{% endif %}"{% endif %}>{% if c.link %}<a href="{{ c.link }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</strong> <span{% if c.summary_fr %} data-fr="{{ c.summary_fr | escape }}"{% endif %}>{{ c.summary }}</span></li>
       {% endfor %}
       {% for i in extras.interests %}
-      <li><strong>{{ i.name }}</strong> <span>{{ i.summary }}</span></li>
+      <li><strong{% if i.name_fr %} data-fr="{{ i.name_fr | escape }}"{% endif %}>{{ i.name }}</strong> <span{% if i.summary_fr %} data-fr="{{ i.summary_fr | escape }}"{% endif %}>{{ i.summary }}</span></li>
       {% endfor %}
     </ul>
   </section>
 
   <section class="about__block" data-reveal aria-labelledby="education-title">
-    <h2 id="education-title">Education</h2>
+    <h2 id="education-title" data-fr="Formation">Education</h2>
     <ul class="beyond">
-      <li><strong>{{ profile.school }}</strong> <span>{{ profile.program }}</span></li>
-      {% for c in profile.courses %}<li><strong>{{ c.name }}</strong> <span>{{ c.detail }}</span></li>{% endfor %}
+      <li><strong data-fr="{{ profile.school_fr | escape }}">{{ profile.school }}</strong> <span data-fr="{{ profile.program_fr | escape }}">{{ profile.program }}</span></li>
+      {% for c in profile.courses %}<li><strong{% if c.name_fr %} data-fr="{{ c.name_fr | escape }}"{% endif %}>{{ c.name }}</strong> <span{% if c.detail_fr %} data-fr="{{ c.detail_fr | escape }}"{% endif %}>{{ c.detail }}</span></li>{% endfor %}
     </ul>
   </section>
 </article>

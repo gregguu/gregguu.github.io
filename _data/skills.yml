@@ -1,19 +1,32 @@
 # Skills shown on the About page, grouped by area.
+# group_fr and items_fr are the French versions (bonjour mode), in the same order.
 
 - group: Languages
+  group_fr: Langages
   items: [Java, C#, JavaScript, Kotlin, Python, C, C++, SQL, HTML and CSS, BASIC]
+  items_fr: [Java, C#, JavaScript, Kotlin, Python, C, C++, SQL, HTML et CSS, BASIC]
 
 - group: Backend and data
+  group_fr: Back-end et données
   items: [ASP.NET Core, Entity Framework, FastAPI, MySQL, PostgreSQL, Redis, Firebase, REST APIs]
+  items_fr: [ASP.NET Core, Entity Framework, FastAPI, MySQL, PostgreSQL, Redis, Firebase, API REST]
 
 - group: IoT and cloud
+  group_fr: Objets connectés et infonuagique
   items: [Raspberry Pi, Azure IoT Hub, Azure Functions, Azure Web PubSub]
+  items_fr: [Raspberry Pi, Azure IoT Hub, Azure Functions, Azure Web PubSub]
 
 - group: Games and servers
+  group_fr: Jeux et serveurs
   items: [Paper and Spigot plugins, Velocity proxy, Pterodactyl, HTML5 Canvas, State machines]
+  items_fr: [Plugins Paper et Spigot, Proxy Velocity, Pterodactyl, HTML5 Canvas, Machines à états]
 
 - group: Web and mobile
+  group_fr: Web et mobile
   items: [React, React Native and Expo, Jetpack Compose, Android]
+  items_fr: [React, React Native et Expo, Jetpack Compose, Android]
 
 - group: Tools
+  group_fr: Outils
   items: [Git and GitHub, Maven, Gradle, IntelliJ IDEA, Visual Studio, Android Studio, draw.io]
+  items_fr: [Git et GitHub, Maven, Gradle, IntelliJ IDEA, Visual Studio, Android Studio, draw.io]

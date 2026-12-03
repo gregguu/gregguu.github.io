@@ -46,7 +46,8 @@
         tries++;
         sfx("error");
         box.classList.remove("is-denied"); void box.offsetWidth; box.classList.add("is-denied");
-        msg.textContent = "ACCESS DENIED." + (tries >= 3 ? " Hint: the answer is hidden in this page's source, and it's been scrambled twice." : "");
+        var t = window.ggLang ? window.ggLang.t : function (en) { return en; };
+        msg.textContent = t("ACCESS DENIED.", "ACCÈS REFUSÉ.") + (tries >= 3 ? t(" Hint: the answer is hidden in this page's source, and it's been scrambled twice.", " Indice\u00a0: la réponse est cachée dans le code source de cette page, et elle a été brouillée deux fois.") : "");
         input.select();
       });
     }

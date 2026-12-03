@@ -2,72 +2,75 @@
 layout: default
 ---
 {% assign projects = site.projects | sort: 'order' %}
+{%- comment -%} Each project keeps its French under fr: in its own file (bonjour mode, lang.js) {%- endcomment -%}
+{% assign fr = page.fr %}
 <article class="project">
   <header class="wrap project-head" data-reveal-load>
-    <p class="crumbs"><a href="{{ '/#projects' | relative_url }}">Projects</a> <span aria-hidden="true">/</span> <span>{{ page.title }}</span></p>
-    <h1>{{ page.title }}</h1>
-    <p class="lede">{{ page.summary }}</p>
+    <p class="crumbs"><a href="{{ '/#projects' | relative_url }}" data-fr="Projets">Projects</a> <span aria-hidden="true">/</span> <span{% if fr.title %} data-fr="{{ fr.title | escape }}"{% endif %}>{{ page.title }}</span></p>
+    <h1{% if fr.title %} data-fr="{{ fr.title | escape }}"{% endif %}>{{ page.title }}</h1>
+    <p class="lede"{% if fr.summary %} data-fr="{{ fr.summary | escape }}"{% endif %}>{{ page.summary }}</p>
     <dl class="facts">
-      <div><dt>Context</dt><dd>{{ page.context }}</dd></div>
-      <div><dt>My role</dt><dd>{{ page.role }}</dd></div>
-      {% if page.when %}<div><dt>When</dt><dd>{{ page.when }}</dd></div>{% endif %}
+      <div><dt data-fr="Contexte">Context</dt><dd{% if fr.context %} data-fr="{{ fr.context | escape }}"{% endif %}>{{ page.context }}</dd></div>
+      <div><dt data-fr="Mon rôle">My role</dt><dd{% if fr.role %} data-fr="{{ fr.role | escape }}"{% endif %}>{{ page.role }}</dd></div>
+      {% if page.when %}<div><dt data-fr="Période">When</dt><dd{% if fr.when %} data-fr="{{ fr.when | escape }}"{% endif %}>{{ page.when }}</dd></div>{% endif %}
       <div class="facts__stack">
-        <dt>Built with</dt>
-        <dd><ul class="keys">{% for item in page.stack %}<li>{{ item }}</li>{% endfor %}</ul></dd>
+        <dt data-fr="Conçu avec">Built with</dt>
+        <dd><ul class="keys">{% for item in page.stack %}{% assign item_fr = fr.stack[forloop.index0] %}<li{% if item_fr and item_fr != item %} data-fr="{{ item_fr | escape }}"{% endif %}>{{ item }}</li>{% endfor %}</ul></dd>
       </div>
     </dl>
     <ul class="link-row link-row--buttons">
-      <li><a class="btn btn--primary" href="{{ page.repo }}">Code on GitHub</a></li>
-      {% if page.demo %}<li><a class="btn" href="{{ page.demo }}">Play it in your browser</a></li>{% endif %}
+      <li><a class="btn btn--primary" href="{{ page.repo }}" data-fr="Le code sur GitHub">Code on GitHub</a></li>
+      {% if page.demo %}<li><a class="btn" href="{{ page.demo }}" data-fr="Jouer dans le navigateur">Play it in your browser</a></li>{% endif %}
     </ul>
   </header>
 
   <figure class="wrap project-cover" data-reveal-first>
     <div class="screen" data-tilt data-reveal-screen>
       {% if page.clip %}
-      <video class="screen__clip" style="aspect-ratio: {{ page.clip_ratio | default: '3 / 2' }}" src="{{ page.clip | relative_url }}" poster="{{ page.clip_poster | relative_url }}" autoplay muted loop playsinline aria-label="{{ page.cover_alt | escape }}"></video>
+      <video class="screen__clip" style="aspect-ratio: {{ page.clip_ratio | default: '3 / 2' }}" src="{{ page.clip | relative_url }}" poster="{{ page.clip_poster | relative_url }}" autoplay muted loop playsinline aria-label="{{ page.cover_alt | escape }}"{% if fr.cover_alt %} data-fr-label="{{ fr.cover_alt | escape }}"{% endif %}></video>
       {% else %}
-      <img class="zoomable" src="{{ page.cover | relative_url }}" alt="{{ page.cover_alt | escape }}" width="960" height="600">
+      <img class="zoomable" src="{{ page.cover | relative_url }}" alt="{{ page.cover_alt | escape }}"{% if fr.cover_alt %} data-fr-alt="{{ fr.cover_alt | escape }}"{% endif %} width="960" height="600">
       {% endif %}
     </div>
-    {% if page.cover_caption %}<figcaption>{{ page.cover_caption }}</figcaption>{% endif %}
+    {% if page.cover_caption %}<figcaption{% if fr.cover_caption %} data-fr="{{ fr.cover_caption | escape }}"{% endif %}>{{ page.cover_caption }}</figcaption>{% endif %}
   </figure>
 
   {% if page.video %}
   <section class="wrap project-video" aria-labelledby="pitch-title">
-    <h2 id="pitch-title">Video pitch</h2>
+    <h2 id="pitch-title" data-fr="Présentation vidéo">Video pitch</h2>
     <div class="video-frame" data-reveal-screen>
-      <iframe src="https://www.youtube-nocookie.com/embed/{{ page.video }}" title="{{ page.title }} video pitch" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      <iframe src="https://www.youtube-nocookie.com/embed/{{ page.video }}" title="{{ page.title }} video pitch" data-fr-title="Présentation vidéo de {{ page.title }}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
     </div>
   </section>
   {% endif %}
 
   <div class="wrap project-layout">
-    <div class="prose project-write-up" data-reveal-each>
+    <div class="prose project-write-up" data-reveal-each{% if fr.body %} data-fr="{{ fr.body | markdownify | escape }}"{% endif %}>
       {{ content }}
     </div>
 
-    <aside class="project-aside" aria-label="About this project">
+    <aside class="project-aside" aria-label="About this project" data-fr-label="À propos de ce projet">
       {% if page.highlights %}
       <dl class="glance" data-reveal-each>
-        {% for h in page.highlights %}<div><dt>{{ h.label }}</dt><dd data-count>{{ h.value }}</dd></div>{% endfor %}
+        {% for h in page.highlights %}{% assign hf = fr.highlights[forloop.index0] %}<div><dt{% if hf.label %} data-fr="{{ hf.label | escape }}"{% endif %}>{{ h.label }}</dt><dd data-count{% if hf.value %} data-fr="{{ hf.value | escape }}"{% endif %}>{{ h.value }}</dd></div>{% endfor %}
       </dl>
       {% endif %}
-      <nav class="toc" aria-label="On this page" hidden>
-        <p class="toc__title">On this page</p>
+      <nav class="toc" aria-label="On this page" data-fr-label="Sur cette page" hidden>
+        <p class="toc__title" data-fr="Sur cette page">On this page</p>
         <ul></ul>
       </nav>
     </aside>
   </div>
 
   {% if page.gallery %}
-  <section class="wrap gallery" aria-label="More screenshots">
+  <section class="wrap gallery" aria-label="More screenshots" data-fr-label="Plus de captures d’écran">
     {% for shot in page.gallery %}
+    {% assign sf = fr.gallery[forloop.index0] %}
     <figure>
       <div class="screen screen--small" data-reveal-screen>
-        <img class="zoomable" src="{{ shot.src | relative_url }}" alt="{{ shot.alt | escape }}" width="960" height="600" loading="lazy">
+        <img class="zoomable" src="{{ shot.src | relative_url }}" alt="{{ shot.alt | escape }}"{% if sf.alt %} data-fr-alt="{{ sf.alt | escape }}"{% endif %} width="960" height="600" loading="lazy">
       </div>
-      <figcaption>{{ shot.caption }}</figcaption>
+      <figcaption{% if sf.caption %} data-fr="{{ sf.caption | escape }}"{% endif %}>{{ shot.caption }}</figcaption>
     </figure>
     {% endfor %}
   </section>

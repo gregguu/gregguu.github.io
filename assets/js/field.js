@@ -591,7 +591,7 @@
         powerEl.setAttribute("role", "status");
         field.appendChild(powerEl);
       }
-      powerEl.textContent = "My power is over 9000!";
+      powerEl.textContent = window.ggLang ? window.ggLang.t("My power is over 9000!", "Ma puissance dépasse 9000!") : "My power is over 9000!";
       powerEl.classList.remove("is-on");
       void powerEl.offsetWidth;
       powerEl.classList.add("is-on");

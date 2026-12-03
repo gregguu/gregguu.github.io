@@ -26,6 +26,41 @@ cover_alt: >-
   copied onto a shared arena while the real bases stay untouched.
 cover_caption: Arena battles are fought over copies of each guild's hall, so nobody's real base can be griefed through a war.
 # video:
+# French version for bonjour mode (lang.js). Anything left out stays in English.
+fr:
+  tagline: Guerres de guildes pour Minecraft
+  context: Projet personnel pour mon réseau RPG Minecraft
+  summary: 'Un plugin de guildes pour serveurs Minecraft : rangs, banque commune, niveaux, bases, alliances et guerres de guildes. Il fonctionne sur un seul serveur ou reste synchronisé sur tout un réseau.'
+  role: 'Mon propre projet : une réécriture à partir de zéro du plugin de guildes qu’utilisait mon réseau.'
+  stack:
+  - Java 25
+  - API Paper
+  - MySQL
+  - SQLite
+  - Redis
+  - Maven
+  highlights:
+  - value: 15 000
+    label: lignes de Java
+  - value: '83'
+    label: classes Java
+  - value: '1'
+    label: commande pour transférer les anciennes guildes
+  cover_alt: Diagramme d’une bataille d’arène. Deux salles de guilde, chacune avec son cœur de guilde, sont copiées dans une arène commune, tandis que les vraies bases restent intactes.
+  cover_caption: Les batailles d’arène se déroulent sur des copies de la salle de chaque guilde, alors personne ne peut se faire saccager sa vraie base pendant une guerre.
+  body: |
+    ## Ce que j’ai construit
+
+    - Rangs, banque commune, niveaux et améliorations
+    - Des bases de guilde qui passent de 31×31 à 101×101
+    - Des guerres de guildes, menées sur des copies de chaque base
+    - Une seule commande pour importer les anciennes guildes
+
+    ## Sous le capot
+
+    - MySQL fait foi. Chaque changement est une transaction versionnée
+    - Redis transporte le clavardage, les invitations et les verrous de coffre entre les serveurs
+    - SQLite quand il fonctionne sur un seul serveur
 ---
 
 ## What I built

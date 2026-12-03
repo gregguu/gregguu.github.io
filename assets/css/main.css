@@ -1908,7 +1908,7 @@ html.cozy-open, html.cozy-open body { overflow: hidden; }
 .cozy__stage.is-wide .cozy__px { margin: 0 4vw; }
 @media (pointer: coarse) { .cozy__leave kbd { display: none; } }
 .cozy__stage.is-loading::after {
-  content: "Fluffing his bed\2026  " attr(data-progress);
+  content: attr(data-loading) "  " attr(data-progress);
   font-family: var(--font-head);
   font-size: 1.05rem;
   letter-spacing: 0.02em;
@@ -2008,3 +2008,30 @@ html.cozy-open, html.cozy-open body { overflow: hidden; }
   .cozy__say { font-size: 0.95rem; }
 }
 @media (prefers-reduced-motion: reduce) { .cozy.is-opening { animation: none; } .dog.is-caught canvas { animation: none; } }
+
+/* ---------- Bonjour mode (lang.js) ---------- */
+html.lang-pending body { visibility: hidden; }
+.lang-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 1300;
+  max-width: min(34rem, calc(100% - 28px));
+  margin: 0;
+  padding: 11px 18px;
+  border-radius: 14px;
+  background: var(--ink, #1A2235);
+  color: var(--paper, #F7F8FA);
+  font-size: 0.98rem;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
+  transform: translate(-50%, 140%);
+  opacity: 0;
+  transition: transform 0.45s cubic-bezier(.2, .8, .2, 1.2), opacity 0.3s;
+  pointer-events: none;
+}
+.lang-toast.is-on { transform: translate(-50%, 0); opacity: 1; }
+.lang-toast b { font-family: var(--font-head); }
+.lang-toast kbd { font: 600 0.85em var(--font-mono, ui-monospace, monospace); padding: 1px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.16); }
+@media (prefers-reduced-motion: reduce) { .lang-toast { transition: opacity 0.2s; transform: translate(-50%, 0); } }

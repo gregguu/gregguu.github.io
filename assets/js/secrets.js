@@ -21,9 +21,14 @@
       "█   █  ███"
     ].join("\n");
     console.log("%c" + hi, "color:#4263EB;font-family:monospace;font-size:14px;line-height:1.1;font-weight:700");
-    console.log("%cThanks for looking under the hood.%c\nThe whole site is on GitHub: " + url +
-      "\nThere are a few secrets around here. The wizard on the home page knows them." +
-      "\nSecurity folks: every site has a robots.txt. Mine is hiding something.\n- Gregory",
+    var fr = window.ggLang && window.ggLang.fr();
+    console.log(fr
+      ? "%cMerci de regarder sous le capot.%c\nTout le site est sur GitHub\u00a0: " + url +
+        "\nIl y a quelques secrets ici et là. Le sorcier de la page d’accueil les connaît." +
+        "\nPour les gens de la sécurité\u00a0: chaque site a un robots.txt. Le mien cache quelque chose.\n- Gregory"
+      : "%cThanks for looking under the hood.%c\nThe whole site is on GitHub: " + url +
+        "\nThere are a few secrets around here. The wizard on the home page knows them." +
+        "\nSecurity folks: every site has a robots.txt. Mine is hiding something.\n- Gregory",
       "font-weight:700;font-size:13px", "font-size:12px");
   } catch (e) { /* no console, no problem */ }
 

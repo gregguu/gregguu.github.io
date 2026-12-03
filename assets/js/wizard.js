@@ -29,13 +29,13 @@
   // his robe and hat, a different one each visit (h and r are the shadows),
   // and the glow of the orb on his staff
   var ROBES = [
-    { name: "Blue", H: "#3B5BDB", h: "#2B44A8", R: "#4263EB", r: "#2F4BB8", O: "#99E9F2", L: "#91A7FF" },
-    { name: "Violet", H: "#7048E8", h: "#5534B8", R: "#7950F2", r: "#5B3CC4", O: "#FFD8A8", L: "#B197FC" },
-    { name: "Green", H: "#2F9E44", h: "#237A34", R: "#37B24D", r: "#2B8A3E", O: "#FFF3BF", L: "#8CE99A" },
-    { name: "Red", H: "#E03131", h: "#B02525", R: "#F03E3E", r: "#C92A2A", O: "#FFE066", L: "#FFA8A8" },
-    { name: "Teal", H: "#0C8599", h: "#096775", R: "#1098AD", r: "#0B7285", O: "#E5DBFF", L: "#66D9E8" },
-    { name: "Orange", H: "#E8590C", h: "#B34509", R: "#F76707", r: "#C2550A", O: "#D0EBFF", L: "#FFC078" },
-    { name: "Rose", H: "#C2255C", h: "#9C1D4A", R: "#D6336C", r: "#A61E4D", O: "#C3FAE8", L: "#FAA2C1" }
+    { name: "Blue", fr: "Sorcier bleu", H: "#3B5BDB", h: "#2B44A8", R: "#4263EB", r: "#2F4BB8", O: "#99E9F2", L: "#91A7FF" },
+    { name: "Violet", fr: "Sorcier violet", H: "#7048E8", h: "#5534B8", R: "#7950F2", r: "#5B3CC4", O: "#FFD8A8", L: "#B197FC" },
+    { name: "Green", fr: "Sorcier vert", H: "#2F9E44", h: "#237A34", R: "#37B24D", r: "#2B8A3E", O: "#FFF3BF", L: "#8CE99A" },
+    { name: "Red", fr: "Sorcier rouge", H: "#E03131", h: "#B02525", R: "#F03E3E", r: "#C92A2A", O: "#FFE066", L: "#FFA8A8" },
+    { name: "Teal", fr: "Sorcier sarcelle", H: "#0C8599", h: "#096775", R: "#1098AD", r: "#0B7285", O: "#E5DBFF", L: "#66D9E8" },
+    { name: "Orange", fr: "Sorcier orange", H: "#E8590C", h: "#B34509", R: "#F76707", r: "#C2550A", O: "#D0EBFF", L: "#FFC078" },
+    { name: "Rose", fr: "Sorcier rose", H: "#C2255C", h: "#9C1D4A", R: "#D6336C", r: "#A61E4D", O: "#C3FAE8", L: "#FAA2C1" }
   ];
   var FIXED = { W: "#F1F3F5", w: "#C9CED6", S: "#F2C9A0", s: "#D9A77C", E: "#1E1E24", G: "#FCC419", B: "#FFE066", K: "#3B2F2F", T: "#8B5A2B" };
 
@@ -152,7 +152,9 @@
       var egg = left[(Math.random() * left.length) | 0];
       told.push(egg.id);
       try { sessionStorage.setItem("gg-wizard", JSON.stringify(told)); } catch (e) { /* private mode */ }
-      return String(egg.tips[(Math.random() * egg.tips.length) | 0]);
+      // in bonjour mode he speaks French (the fr: tips), when there are any
+      var list = window.ggLang && window.ggLang.fr() && egg.fr && egg.fr.length ? egg.fr : egg.tips;
+      return String(list[(Math.random() * list.length) | 0]);
     }
 
     // ---------- coming and going ----------
@@ -204,7 +206,7 @@
       var fx = fancy();
       say.classList.toggle("is-fancy", fx);
       if (fx && wiz) {
-        sayName.textContent = wiz.robe.name + " Wizard";
+        sayName.textContent = window.ggLang && window.ggLang.fr() ? wiz.robe.fr : wiz.robe.name + " Wizard";
         say.style.setProperty("--robe-dark", wiz.robe.h);
         say.style.setProperty("--robe-light", wiz.robe.L);
         drawFace(wiz.robe);

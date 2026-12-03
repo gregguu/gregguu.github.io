@@ -28,6 +28,17 @@
     mug: "Pick up the mug", sofa: "The couch", picture: "The painting", rug: "The rug", table: "The coffee table"
   };
 
+  // the room speaks French in bonjour mode (lang.js)
+  function L(en, fr) { return window.ggLang ? window.ggLang.t(en, fr) : en; }
+  function isFr() { return !!(window.ggLang && window.ggLang.fr()); }
+  var NB = "\u00a0", QO = "\u00ab\u00a0", QC = "\u00a0\u00bb"; // French spacing and quotes
+  var LABEL_FR = {
+    dog: "Flatter le chien", tv: "Changer de chaîne", lamp: "Allumer ou éteindre la lampe", candles: "Souffler les chandelles",
+    bookshelf: "Regarder les livres", laptop: "Ouvrir le portable", window: "Regarder par la fenêtre", plant: "Examiner la plante",
+    mug: "Prendre la tasse", sofa: "Le divan", picture: "Le tableau", rug: "Le tapis", table: "La table de salon"
+  };
+  function label(id) { return isFr() ? LABEL_FR[id] : LABEL[id]; }
+
   var root = document.documentElement;
   var box = null, stage = null, room = null, st = null, saying = null, lastFocus = null, pushed = false;
   var found = loadFound(), hourTimer = 0, petN = 0, awakeTimer = 0, laptopTimer = 0, oldTitle = "";
@@ -60,11 +71,18 @@
     return "dusk";
   }
   var WORD = { night: "candlelight", dawn: "sunrise", day: "daylight", dusk: "golden hour" };
+  var WORD_FR = { night: "chandelles", dawn: "lever du soleil", day: "plein jour", dusk: "heure dorée" };
   var HELLO = {
     night: "Shh. He's asleep. It's late where you are, so the candles are lit.",
     dawn: "You're up early. The sun's just coming in and he's still stretching.",
     day: "The sun's out. He's awake and very happy you came.",
     dusk: "Golden hour. He's watching the light slide across the floor."
+  };
+  var HELLO_FR = {
+    night: "Chut. Il dort. Il est tard chez vous, alors les chandelles sont allumées.",
+    dawn: "Vous êtes matinal. Le soleil commence à entrer et il s’étire encore.",
+    day: "Le soleil brille. Il est réveillé et très content que vous soyez là.",
+    dusk: "L’heure dorée. Il regarde la lumière glisser sur le plancher."
   };
 
   // ------------------------------------------------------------ open and close
@@ -83,21 +101,21 @@
     box.className = "cozy is-" + ph;
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-modal", "true");
-    box.setAttribute("aria-label", "The cozy room");
+    box.setAttribute("aria-label", L("The cozy room", "Le coin douillet"));
     box.innerHTML =
       '<div class="cozy__stage"></div>' +
       '<div class="cozy__ring" aria-hidden="true"></div>' +
       '<div class="cozy__tip" aria-hidden="true"></div>' +
       '<header class="cozy__top">' +
-        '<div class="cozy__title"><span class="cozy__name">The cozy room</span><span class="cozy__time"></span></div>' +
+        '<div class="cozy__title"><span class="cozy__name"></span><span class="cozy__time"></span></div>' +
         '<div class="cozy__tools">' +
           '<span class="cozy__count" aria-live="polite"></span>' +
           '<button type="button" class="cozy__view"></button>' +
-          '<button type="button" class="cozy__leave">Leave <kbd>Esc</kbd></button>' +
+          '<button type="button" class="cozy__leave"><span></span> <kbd>Esc</kbd></button>' +
         '</div>' +
       '</header>' +
       '<p class="cozy__say" aria-live="polite"><span class="cozy__words"></span></p>' +
-      '<div class="cozy__keys" role="group" aria-label="Things in the room"></div>';
+      '<div class="cozy__keys" role="group"></div>';
     document.body.appendChild(box);
     root.classList.add("cozy-open");
     stage = box.querySelector(".cozy__stage");
@@ -109,7 +127,7 @@
       var b = document.createElement("button");
       b.type = "button";
       b.className = "cozy__key";
-      b.textContent = LABEL[id];
+      b.textContent = label(id);
       b.dataset.id = id;
       keys.appendChild(b);
     });
@@ -141,17 +159,18 @@
       pushed = true;
     } catch (e) { pushed = false; }
     oldTitle = document.title;
-    document.title = "The cozy room";
+    document.title = L("The cozy room", "Le coin douillet");
 
-    clock();
-    count();
+    relabel();
     hourTimer = setInterval(function () {
       clock();
       // the light keeps following the clock while the room is open
       if (room) room.look();
     }, 30000);
 
-    say(HELLO[ph] + " There are " + SECRETS.length + " things to find." + (mq("(pointer: coarse)") ? " Swipe to look around." : ""));
+    say(isFr()
+      ? HELLO_FR[ph] + " Il y a " + SECRETS.length + " choses à trouver." + (mq("(pointer: coarse)") ? " Glissez pour regarder autour." : "")
+      : HELLO[ph] + " There are " + SECRETS.length + " things to find." + (mq("(pointer: coarse)") ? " Swipe to look around." : ""));
     build(detailed() ? "3d" : "pixel");
     setTimeout(function () { var l = box && box.querySelector(".cozy__leave"); if (l) l.focus({ preventScroll: true }); }, 50);
     sfx("sparkle");
@@ -191,9 +210,9 @@
     if (room) { room.destroy(); room = null; }
     stage.innerHTML = "";
     stage.classList.add("is-loading");
-    var view = box.querySelector(".cozy__view");
-    view.textContent = kind === "3d" ? "Pixel view" : "3D view";
-    view.setAttribute("aria-label", kind === "3d" ? "Switch to the pixel art room" : "Switch to the 3D room");
+    box.dataset.kind = kind;
+    viewLabel();
+    stage.setAttribute("data-loading", L("Fluffing his bed\u2026", "On gonfle son coussin\u2026"));
     var opt = {
       state: st, hour: hour, reduced: reduced(), base: BASE + "cozy/",
       onProgress: function (p) { if (my === building) stage.setAttribute("data-progress", Math.round(p * 100) + "%"); }
@@ -235,7 +254,7 @@
     var id = room.pick(e.clientX, e.clientY);
     room.hover(id);
     stage.style.cursor = id ? "pointer" : "";
-    tip(id ? LABEL[id] : null, e.clientX, e.clientY);
+    tip(id ? label(id) : null, e.clientX, e.clientY);
   }
   function onClick(e) {
     if (!room || dragged) { dragged = false; return; }
@@ -296,13 +315,36 @@
     var t = box && box.querySelector(".cozy__time");
     if (!t) return;
     var d = new Date(), ph = phase(hour());
-    var time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    t.textContent = time + " where you are · " + WORD[ph];
+    var time = d.toLocaleTimeString(isFr() ? "fr-CA" : [], { hour: "numeric", minute: "2-digit" });
+    t.textContent = isFr() ? time + " chez vous · " + WORD_FR[ph] : time + " where you are · " + WORD[ph];
     box.className = box.className.replace(/\bis-(night|dawn|day|dusk)\b/, "is-" + ph);
   }
+  function viewLabel() {
+    var view = box && box.querySelector(".cozy__view");
+    if (!view) return;
+    var three = box.dataset.kind === "3d";
+    view.textContent = three ? L("Pixel view", "Vue pixel") : L("3D view", "Vue 3D");
+    view.setAttribute("aria-label", three ? L("Switch to the pixel art room", "Passer à la pièce en pixel art") : L("Switch to the 3D room", "Passer à la pièce en 3D"));
+  }
+  // everything with words in it; again if the language flips while the room is open
+  function relabel() {
+    if (!box) return;
+    box.setAttribute("aria-label", L("The cozy room", "Le coin douillet"));
+    box.querySelector(".cozy__name").textContent = L("The cozy room", "Le coin douillet");
+    box.querySelector(".cozy__leave span").textContent = L("Leave", "Partir");
+    box.querySelector(".cozy__keys").setAttribute("aria-label", L("Things in the room", "Les choses dans la pièce"));
+    Array.prototype.forEach.call(box.querySelectorAll(".cozy__key"), function (b) { b.textContent = label(b.dataset.id); });
+    if (stage) stage.setAttribute("data-loading", L("Fluffing his bed\u2026", "On gonfle son coussin\u2026"));
+    document.title = L("The cozy room", "Le coin douillet");
+    viewLabel();
+    clock();
+    count();
+  }
+  document.addEventListener("langchange", relabel);
+
   function count() {
     var c = box && box.querySelector(".cozy__count");
-    if (c) c.textContent = found.length + " / " + SECRETS.length + " found";
+    if (c) c.textContent = found.length + " / " + SECRETS.length + L(" found", " trouvées");
     if (box) Array.prototype.forEach.call(box.querySelectorAll(".cozy__key"), function (b) {
       b.classList.toggle("is-found", found.indexOf(b.dataset.id) >= 0);
     });
@@ -317,7 +359,7 @@
         if (!room) return;
         st.dogAwake = true;
         room.fx("party");
-        say("That's all nine. He's very proud of you. (So am I.)");
+        say(L("That's all nine. He's very proud of you. (So am I.)", "Les neuf! Il est très fier de vous. (Moi aussi.)"));
         sfx("success");
         try { localStorage.setItem("gg-cozy-done", "1"); } catch (e) { /* storage blocked */ }
       }, 1600);
@@ -329,6 +371,10 @@
   var PETS = ["He leans into it. Best boy.", "Tail thump, thump, thump.", "He rolls over. That's a belly rub request.", "He'd let you do this for hours.", "Good boy. The best boy."];
   var SLEEPY = ["One eye opens. Tail thump. Back to sleep.", "He sighs, stretches, and keeps dreaming.", "A tiny woof in his sleep. He's chasing something."];
   var TV = ["Off. Quiet again.", "Channel 1: a space shooter on loop. Looks familiar.", "Channel 2: SystemBuddy News, live.", "Channel 3: colour bars. Someone's still setting this up."];
+  var PETS_FR = ["Il s’appuie contre votre main. Le meilleur des chiens.", "Sa queue fait boum, boum, boum.", "Il se roule sur le dos. C’est une demande de grattage de bedaine.", "Il vous laisserait faire ça pendant des heures.", "Bon chien. Le meilleur des chiens."];
+  var SLEEPY_FR = ["Un œil s’ouvre. Un coup de queue. Il se rendort.", "Il soupire, s’étire et continue de rêver.", "Un petit wouf dans son sommeil. Il court après quelque chose."];
+  var TV_FR = ["Éteinte. Le calme revient.", "Chaîne 1" + NB + ": un jeu de tir spatial en boucle. Ça vous dit quelque chose?", "Chaîne 2" + NB + ": SystemBuddy Nouvelles, en direct.", "Chaîne 3" + NB + ": des barres de couleur. Quelqu’un n’a pas fini de l’installer."];
+  function pick(en, fr, n) { var l = isFr() ? fr : en; return l[n % l.length]; }
 
   function act(id) {
     if (!room) return;
@@ -342,33 +388,35 @@
           st.dogAwake = true;
           clearTimeout(awakeTimer);
           awakeTimer = setTimeout(function () { if (st && found.length < SECRETS.length) st.dogAwake = false; }, 3500);
-          say(SLEEPY[petN++ % SLEEPY.length]);
-        } else say(PETS[petN++ % PETS.length]);
+          say(pick(SLEEPY, SLEEPY_FR, petN++));
+        } else say(pick(PETS, PETS_FR, petN++));
         break;
       case "tv":
         st.tv = (st.tv + 1) % 4;
         sfx(st.tv ? "blip" : "off");
-        say(TV[st.tv]);
+        say(isFr() ? TV_FR[st.tv] : TV[st.tv]);
         break;
       case "lamp":
         st.lamp = !st.lamp;
         sfx(st.lamp ? "on" : "off");
-        say(st.lamp ? "Click. Warm light." : "Lamp off. " + (ph === "day" ? "The sun's doing the work anyway." : "Cozier."));
+        say(st.lamp ? L("Click. Warm light.", "Clic. Une lumière chaude.")
+          : L("Lamp off. ", "Lampe éteinte. ") + (ph === "day" ? L("The sun's doing the work anyway.", "Le soleil fait le travail de toute façon.") : L("Cozier.", "Plus douillet.")));
         break;
       case "candles":
         st.candle = !st.candle;
-        if (!st.candle) { room.fx("candles", "out"); sfx("whoosh"); say("Fff. Out. A thin curl of smoke."); }
-        else { sfx("on"); say("You light them again. Much better."); }
+        if (!st.candle) { room.fx("candles", "out"); sfx("whoosh"); say(L("Fff. Out. A thin curl of smoke.", "Fff. Éteintes. Un mince filet de fumée.")); }
+        else { sfx("on"); say(L("You light them again. Much better.", "Vous les rallumez. Beaucoup mieux.")); }
         break;
       case "bookshelf":
         room.fx("bookshelf");
         sfx("pop");
-        say("Clean Code, a Minecraft modding guide, and a sticky note: “Press ` (backtick) anywhere.”");
+        say(L("Clean Code, a Minecraft modding guide, and a sticky note: “Press ` (backtick) anywhere.”",
+          "Clean Code, un guide de modding Minecraft et un post-it" + NB + ": " + QO + "Appuyez sur ` (accent grave) n’importe où." + QC));
         break;
       case "laptop":
         st.laptop = true;
         sfx("blip");
-        say("The laptop wakes up. Someone left a terminal open.");
+        say(L("The laptop wakes up. Someone left a terminal open.", "Le portable se réveille. Quelqu’un a laissé un terminal ouvert."));
         clearTimeout(laptopTimer);
         laptopTimer = setTimeout(function () {
           if (window.ggTerminal) window.ggTerminal.open();
@@ -376,24 +424,26 @@
         }, 700);
         break;
       case "window":
-        if (ph === "night" || ph === "dusk") { room.fx("window", "star"); say(ph === "night" ? "A shooting star. Make a wish." : "The first star's out. Then it falls. Make a wish."); }
-        else { room.fx("window", "bird"); say("A bird lands on the sill, looks right at you, and leaves."); }
+        if (ph === "night" || ph === "dusk") {
+          room.fx("window", "star");
+          say(ph === "night" ? L("A shooting star. Make a wish.", "Une étoile filante. Faites un vœu.") : L("The first star's out. Then it falls. Make a wish.", "La première étoile apparaît. Puis elle tombe. Faites un vœu."));
+        } else { room.fx("window", "bird"); say(L("A bird lands on the sill, looks right at you, and leaves.", "Un oiseau se pose sur le rebord, vous regarde droit dans les yeux, puis repart.")); }
         sfx("sparkle");
         break;
       case "plant":
         room.fx("plant");
         sfx("swish");
-        say("There's a little tag in the pot: “robots.txt knows a secret.”");
+        say(L("There's a little tag in the pot: “robots.txt knows a secret.”", "Une petite étiquette dans le pot" + NB + ": " + QO + "robots.txt connaît un secret." + QC));
         break;
       case "mug":
         room.fx("mug");
         sfx("pop");
-        say("Still warm. Someone was just here.");
+        say(L("Still warm. Someone was just here.", "Encore chaud. Quelqu’un vient de partir."));
         break;
-      case "sofa": say("The perfect nap couch. He's not allowed on it. He's on it every day."); break;
-      case "picture": room.fx("picture"); say("Mountains. On the back, in pencil: “GG, 2026.”"); break;
-      case "rug": say("Soft. He still prefers his bed."); break;
-      case "table": say("Officially a coffee table. Really a candle table."); break;
+      case "sofa": say(L("The perfect nap couch. He's not allowed on it. He's on it every day.", "Le divan parfait pour une sieste. Il n’a pas le droit d’y monter. Il y monte tous les jours.")); break;
+      case "picture": room.fx("picture"); say(L("Mountains. On the back, in pencil: “GG, 2026.”", "Des montagnes. Au dos, au crayon" + NB + ": " + QO + "GG, 2026" + QC + ".")); break;
+      case "rug": say(L("Soft. He still prefers his bed.", "Doux. Il préfère quand même son lit.")); break;
+      case "table": say(L("Officially a coffee table. Really a candle table.", "Officiellement une table de salon. En vrai, une table à chandelles.")); break;
     }
     if (first && found.length < SECRETS.length) sfx("aha", { gain: 0.6 });
   }
