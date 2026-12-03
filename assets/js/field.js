@@ -34,7 +34,10 @@
   var W = 0, H = 0, dpr = 1;
   var C = {};
   var ship, bullets = [], rocks = [], drops = [], sparks = [], chunks = [], projects = [];
-  var smoke = [], rings = [], glints = [], pending = null, smokeTimer = 0, land = null;
+  var smoke = [], rings = [], glints = [], impacts = [], pending = null, smokeTimer = 0, land = null;
+  // Detailed graphics: pixel art from art.js; Simple: the drawn shapes below
+  function fancy() { return !!(window.ggArt && window.ggArt.detailed()); }
+  function pick(list, k) { return list.length ? list[k % list.length] : null; }
   var HULL = 3;
   var control = "auto", lastInput = 0, keys = {};
   // A click on an asteroid: the ship flies under it and shoots until it cracks
@@ -91,7 +94,7 @@
         el: el, key: el.getAttribute("data-rock"),
         x: 0, y: 0, r: 0, hp: 6, maxHp: 6, flash: 0, jitter: 0,
         rot: rand() * Math.PI * 2, spin: (rand() - 0.5) * 0.12,
-        points: outline(13, rand), cracks: cracks, open: false,
+        points: outline(13, rand), cracks: cracks, open: false, art: i,
         // where it sits, as a share of the field, and how it drifts around that spot
         fx: null, fy: null, bx: 0, by: 0, ox: 0, oy: 0,
         ax: 8 + Math.random() * 10, ay: 6 + Math.random() * 8,
@@ -307,7 +310,7 @@
       x: r + Math.random() * (W - r * 2), y: -r - 4, r: r,
       vx: (Math.random() - 0.5) * 40, vy: 45 + Math.random() * 55,
       hp: r > 22 ? 3 : r > 15 ? 2 : 1, rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 1.6,
-      points: outline(10, Math.random), flash: 0
+      points: outline(10, Math.random), flash: 0, art: Math.floor(Math.random() * 64)
     });
   }
 
@@ -318,8 +321,8 @@
     burst(r.x, r.y, C.edge, Math.round(r.r / 2));
     if (r.r > 22) {
       shake(3, 0.12);
-      rocks.push({ x: r.x - 6, y: r.y, r: r.r * 0.55, vx: -60, vy: r.vy, hp: 1, rot: 0, spin: 1.2, points: outline(9, Math.random), flash: 0 });
-      rocks.push({ x: r.x + 6, y: r.y, r: r.r * 0.55, vx: 60, vy: r.vy, hp: 1, rot: 0, spin: -1.2, points: outline(9, Math.random), flash: 0 });
+      rocks.push({ x: r.x - 6, y: r.y, r: r.r * 0.55, vx: -60, vy: r.vy, hp: 1, rot: 0, spin: 1.2, points: outline(9, Math.random), flash: 0, art: Math.floor(Math.random() * 64) });
+      rocks.push({ x: r.x + 6, y: r.y, r: r.r * 0.55, vx: 60, vy: r.vy, hp: 1, rot: 0, spin: -1.2, points: outline(9, Math.random), flash: 0, art: Math.floor(Math.random() * 64) });
     }
     if (scored) addScore(r.r > 22 ? 3 : r.r > 15 ? 2 : 1);
     if (scored && Math.random() < (r.r > 22 ? 0.3 : 0.06)) {
@@ -352,7 +355,8 @@
       chunks.push({
         x: p.x + Math.cos(a) * p.r * 0.4, y: p.y + Math.sin(a) * p.r * 0.4,
         vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: p.r * (0.22 + Math.random() * 0.14),
-        rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 6, life: 0.9, points: outline(7, Math.random)
+        rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 6, life: 0.9, points: outline(7, Math.random),
+        art: Math.floor(Math.random() * 64)
       });
     }
     var clip = p.el.querySelector("video[data-clip]");
@@ -686,6 +690,7 @@
           if (p.open) continue;
           if (Math.hypot(b.x - p.x, b.y - p.y) < p.r) {
             bullets.splice(i, 1);
+            impacts.push({ x: b.x, y: b.y, life: 0.16 });
             p.hp -= 1;
             p.flash = 0.08;
             p.jitter = 0.12;
@@ -710,6 +715,7 @@
         b = bullets[j];
         if (Math.hypot(b.x - r.x, b.y - r.y) < r.r) {
           bullets.splice(j, 1);
+          if (r.y > 0) impacts.push({ x: b.x, y: b.y, life: 0.12 });
           r.hp -= 1;
           r.flash = 0.08;
           if (r.hp <= 0) break;
@@ -755,6 +761,10 @@
       p.y = p.by + p.oy;
     });
 
+    for (i = impacts.length - 1; i >= 0; i--) {
+      impacts[i].life -= dt;
+      if (impacts[i].life <= 0) impacts.splice(i, 1);
+    }
     for (i = sparks.length - 1; i >= 0; i--) {
       var s = sparks[i];
       s.x += s.vx * dt; s.y += s.vy * dt;
@@ -792,6 +802,14 @@
     var jx = p.jitter > 0 ? (Math.random() - 0.5) * 4 : 0;
     var jy = p.jitter > 0 ? (Math.random() - 0.5) * 4 : 0;
     var y = p.y;
+    if (fancy()) {
+      var art = window.ggArt, sp = pick(art.rocksBig, p.art);
+      art.draw(ctx, sp, p.x + jx, y + jy, p.r * 2.3, p.rot);
+      if (p.flash > 0) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.5; art.draw(ctx, sp, p.x + jx, y + jy, p.r * 2.3, p.rot); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+      ctx.save();
+      ctx.translate(p.x + jx, y + jy);
+      ctx.rotate(p.rot);
+    } else {
     polygon(p.x + jx, y + jy, p.r, p.rot, p.points);
     ctx.fillStyle = p.flash > 0 ? C.edge : C.rock;
     ctx.fill();
@@ -808,6 +826,7 @@
     ctx.arc(p.r * 0.05, -p.r * 0.5, p.r * 0.07, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
+    }
     // cracks spread as it takes hits
     var n = Math.round((1 - p.hp / p.maxHp) * p.cracks.length);
     ctx.strokeStyle = C.crack;
@@ -832,6 +851,32 @@
     ctx.translate(s.x, s.y);
     if (s.angle) ctx.rotate(s.angle);
     if (s.state === "burning") ctx.globalAlpha = 0.6 + Math.random() * 0.4;
+    if (fancy()) {
+      var art = window.ggArt, boost = s.state === "landing" && land ? 1 + 1.6 * Math.max(0, 1 - land.t / 0.7) : 1;
+      var fl = (calm ? 1 : 0.75 + Math.random() * 0.5) * boost;
+      ctx.globalCompositeOperation = "lighter";
+      var g = ctx.createRadialGradient(0, 22, 0, 0, 22, 10 * fl);
+      g.addColorStop(0, "rgba(255,210,120,0.85)");
+      g.addColorStop(1, "rgba(255,120,40,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 22, 10 * fl, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+      if (muzzle > 0) {
+        ctx.fillStyle = C.shot;
+        ctx.globalAlpha = muzzle / 0.05;
+        ctx.beginPath(); ctx.arc(0, -22, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = s.state === "burning" ? 0.8 : 1;
+      }
+      art.draw(ctx, art.ship(), 0, 0, 42, 0);
+      if (s.shield > 0) {
+        ctx.strokeStyle = C.shield;
+        ctx.globalAlpha = s.shield < 1.5 && Math.floor(s.shield * 8) % 2 === 0 ? 0.3 : 0.85;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     if (muzzle > 0) {
       ctx.fillStyle = C.shot;
       ctx.globalAlpha = muzzle / 0.05;
@@ -883,7 +928,14 @@
       ctx.translate((Math.random() * 2 - 1) * m, (Math.random() * 2 - 1) * m);
     }
     drops.forEach(drawDrop);
+    var art = fancy() ? window.ggArt : null;
     rocks.forEach(function (r) {
+      if (art) {
+        var sr = pick(art.rocksSmall, r.art);
+        art.draw(ctx, sr, r.x, r.y, r.r * 2.5, r.rot);
+        if (r.flash > 0) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.55; art.draw(ctx, sr, r.x, r.y, r.r * 2.5, r.rot); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+        return;
+      }
       polygon(r.x, r.y, r.r, r.rot, r.points);
       ctx.fillStyle = r.flash > 0 ? C.edge : C.rock;
       ctx.fill();
@@ -894,10 +946,17 @@
     });
     // shots go behind the project rocks, so the autopilot's look like they fly past
     ctx.fillStyle = C.shot;
-    bullets.forEach(function (b) { ctx.fillRect(b.x - 1.5, b.y - 7, 3, 11); });
+    if (art) {
+      bullets.forEach(function (b) {
+        art.draw(ctx, b.mine ? art.bolt : art.boltAuto, b.x, b.y - 2, 7, b.vx ? Math.atan2(b.vx, -b.vy) : 0);
+      });
+    } else {
+      bullets.forEach(function (b) { ctx.fillRect(b.x - 1.5, b.y - 7, 3, 11); });
+    }
     projects.forEach(drawProject);
     chunks.forEach(function (c) {
       ctx.globalAlpha = Math.max(0, Math.min(1, c.life * 1.5));
+      if (art) { art.draw(ctx, pick(art.rocksSmall, c.art), c.x, c.y, c.r * 2.6, c.rot); ctx.globalAlpha = 1; return; }
       polygon(c.x, c.y, c.r, c.rot, c.points);
       ctx.fillStyle = C.rock;
       ctx.fill();
@@ -941,6 +1000,15 @@
       ctx.fillRect(s.x - 1.5, s.y - 1.5, 3, 3);
     });
     ctx.globalAlpha = 1;
+    if (art) {
+      ctx.globalCompositeOperation = "lighter";
+      impacts.forEach(function (m) {
+        ctx.globalAlpha = Math.min(1, m.life / 0.1);
+        art.draw(ctx, art.burst, m.x, m.y, 14 + (0.16 - m.life) * 60, 0);
+      });
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+    }
     if (!window.ggWarping) drawShip();
   }
 
@@ -1058,6 +1126,7 @@
   };
 
   document.addEventListener("themechange", function () { readColours(); draw(); });
+  document.addEventListener("gfxchange", function () { draw(); });
   document.addEventListener("visibilitychange", kick);
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(function (entries) {

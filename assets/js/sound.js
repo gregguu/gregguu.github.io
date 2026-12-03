@@ -113,12 +113,29 @@
     });
   }
 
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  var STEPS = [0, 2, 4, 7, 9, 12, 14, 16]; // a major pentatonic run, so stacked menu pops sound musical
+
   var SOUNDS = {
     // interface
     tap: function () { tone({ f: 1100, to: 700, a: 0.002, r: 0.06, vol: 0.08 }); },
     on: function () { arp([660, 990], 0.07, { a: 0.003, r: 0.12, vol: 0.1, type: "triangle" }); },
     off: function () { arp([880, 520], 0.07, { a: 0.003, r: 0.12, vol: 0.09, type: "triangle" }); },
-    tuck: function () { tone({ f: 1500, to: 1100, a: 0.002, r: 0.05, vol: 0.06, type: "triangle" }); },
+    tuck: function (o) { tone({ f: 1500, to: 1100, a: 0.002, r: 0.05, vol: 0.06, type: "triangle" }); },
+    swish: function (o) {
+      var k = STEPS[(o.i || 0) % STEPS.length];
+      noise({ type: "bandpass", f: 900 * Math.pow(2, k / 24), to: 3200, q: 2.2, a: 0.08, r: 0.18, vol: 0.05 });
+    },
+    pop: function (o) {
+      var f = 660 * Math.pow(2, STEPS[(o.i || 0) % STEPS.length] / 12);
+      tone({ f: f * 1.5, to: f, slide: 0.05, a: 0.002, r: 0.09, vol: 0.07, type: "sine" });
+      tone({ f: f * 3, a: 0.002, r: 0.04, vol: 0.015, type: "triangle" });
+    },
+    unpop: function (o) {
+      var f = 990 * Math.pow(2, -STEPS[(o.i || 0) % STEPS.length] / 12);
+      tone({ f: f * 0.75, to: f, slide: 0.06, a: 0.002, r: 0.1, vol: 0.06, type: "sine" });
+      noise({ type: "bandpass", f: 2600, to: 900, q: 2, a: 0.01, r: 0.12, vol: 0.03 });
+    },
     menuOpen: function () {
       noise({ type: "bandpass", f: 300, to: 2600, q: 1.2, a: 0.25, r: 0.5, vol: 0.12 });
       arp([784, 1175, 1568], 0.09, { at: 0.25, a: 0.01, r: 0.6, vol: 0.05 });
@@ -196,21 +213,118 @@
     laugh: function () {
       for (var i = 0; i < 4; i++) tone({ f: 260 - i * 18, to: 190 - i * 15, at: i * 0.16, a: 0.01, hold: 0.06, r: 0.06, vol: 0.12, type: "sawtooth", lp: 1400, vib: [28, 25] });
     },
+    whoosh: function () {
+      noise({ type: "bandpass", f: 300, to: 2600, slide: 0.35, q: 1.3, a: 0.2, r: 0.35, vol: 0.12 });
+      tone({ f: 220, to: 660, slide: 0.4, a: 0.1, r: 0.3, vol: 0.04, vib: [6, 10] });
+    },
+    panic: function () { arp([1320, 990, 1320, 990], 0.08, { a: 0.002, hold: 0.04, r: 0.03, vol: 0.06, type: "square", lp: 2600 }); },
+    worried: function () {
+      tone({ f: 620, to: 470, slide: 0.25, a: 0.01, hold: 0.08, r: 0.15, vol: 0.08, vib: [9, 14] });
+      tone({ f: 520, to: 360, slide: 0.3, at: 0.32, a: 0.01, hold: 0.1, r: 0.2, vol: 0.08, vib: [9, 14] });
+    },
+    blip: function () { arp([1760, 2349], 0.05, { a: 0.002, r: 0.05, vol: 0.04, type: "sine" }); },
+    aha: function () {
+      arp([880, 1109, 1319, 1760], 0.06, { a: 0.003, r: 0.25, vol: 0.06, type: "triangle" });
+      tone({ f: 3520, at: 0.22, a: 0.005, r: 0.5, vol: 0.02 });
+    },
+    zap: function () {
+      tone({ f: 2200, to: 180, slide: 0.35, a: 0.003, r: 0.4, vol: 0.1, type: "sawtooth", lp: 5000 });
+      tone({ f: 90, a: 0.005, hold: 0.25, r: 0.15, vol: 0.06, type: "square", lp: 700 });
+      noise({ type: "highpass", f: 3000, a: 0.005, hold: 0.2, r: 0.2, vol: 0.05 });
+    },
+    shatter: function () {
+      noise({ type: "highpass", f: 2500, a: 0.002, r: 0.6, vol: 0.12 });
+      tone({ f: 110, to: 40, slide: 0.4, a: 0.003, r: 0.5, vol: 0.2 });
+      for (var i = 0; i < 9; i++) tone({ f: 2000 + Math.random() * 3000, at: Math.random() * 0.35, a: 0.001, r: 0.08, vol: 0.025, type: "triangle" });
+    },
+    success: function () {
+      arp([1047, 1319, 1568, 2093], 0.08, { a: 0.004, r: 0.45, vol: 0.06, type: "triangle" });
+      noise({ type: "highpass", f: 6000, at: 0.3, a: 0.2, r: 0.6, vol: 0.02 });
+    },
+    sparkle: function () {
+      tone({ f: 2093, a: 0.002, r: 0.6, vol: 0.05 });
+      tone({ f: 3136, at: 0.05, a: 0.002, r: 0.5, vol: 0.03 });
+      tone({ f: 4186, at: 0.1, a: 0.002, r: 0.4, vol: 0.02 });
+    },
     uturn: function () {
       tone({ f: 300, to: 700, slide: 0.4, a: 0.05, hold: 0.2, r: 0.3, vol: 0.08, type: "sawtooth", lp: 1000 });
       noise({ f: 500, to: 2000, a: 0.1, hold: 0.2, r: 0.3, vol: 0.08 });
     }
   };
   // fast repeaters are spaced out so they never turn into a buzz
-  var GAP = { shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04 };
+  var GAP = { shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04, swish: 0.03, pop: 0.03, unpop: 0.03, blip: 0.05 };
 
-  function play(name) {
+  function play(name, opt) {
     var fn = SOUNDS[name];
     if (!fn || !audio()) return;
     var now = ctx.currentTime;
     if (last[name] !== undefined && now - last[name] < (GAP[name] || 0.03)) return;
     last[name] = now;
-    try { fn(); } catch (e) { /* a missing audio feature shouldn't break the page */ }
+    try { fn(opt || {}); } catch (e) { /* a missing audio feature shouldn't break the page */ }
+  }
+
+  // Continuous sounds that follow what's on screen, updated every frame:
+  // "engine" follows the ship's speed, distance and side of the screen;
+  // "hum" / "humRed" is a portal humming while it's open.
+  var SILENT = { set: function () {}, stop: function () {} };
+  function loop(kind) {
+    if (!audio()) return SILENT;
+    try {
+      var t = ctx.currentTime, out = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      out.gain.value = 0.0001;
+      if (pan) { out.connect(pan); pan.connect(master); } else out.connect(master);
+      var nodes = [];
+      if (kind === "engine") {
+        var src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+        var bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.2; bp.frequency.value = 400;
+        var osc = ctx.createOscillator(); osc.type = "sawtooth"; osc.frequency.value = 70;
+        var lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 400;
+        var og = ctx.createGain(); og.gain.value = 0.3;
+        src.connect(bp); bp.connect(out); osc.connect(lp); lp.connect(og); og.connect(out);
+        src.start(t, Math.random()); osc.start(t);
+        nodes = [src, osc];
+        return {
+          set: function (o) {
+            var now = ctx.currentTime, sp = clamp(o.speed || 0, 0, 1), d = clamp(o.depth == null ? 1 : o.depth, 0, 1);
+            bp.frequency.setTargetAtTime(300 + 2400 * sp, now, 0.05);
+            osc.frequency.setTargetAtTime(55 + 170 * sp, now, 0.05);
+            lp.frequency.setTargetAtTime(250 + 1000 * sp, now, 0.05);
+            out.gain.setTargetAtTime((0.015 + 0.13 * sp) * (0.2 + 0.8 * d), now, 0.04);
+            if (pan) pan.pan.setTargetAtTime(clamp(o.pan || 0, -1, 1) * 0.8, now, 0.05);
+          },
+          stop: stopper(out, nodes)
+        };
+      }
+      // portal hum: two soft tones with a slow shimmer
+      var red = kind === "humRed";
+      var a1 = ctx.createOscillator(), a2 = ctx.createOscillator(), lfo = ctx.createOscillator(), depth = ctx.createGain(), mix = ctx.createGain();
+      a1.type = red ? "sawtooth" : "sine"; a2.type = red ? "sawtooth" : "triangle";
+      a1.frequency.value = red ? 73.4 : 146.8; a2.frequency.value = red ? 77.8 : 220;
+      var f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = red ? 500 : 1400;
+      lfo.frequency.value = red ? 3 : 5.5; depth.gain.value = 0.35; mix.gain.value = 1;
+      lfo.connect(depth); depth.connect(mix.gain);
+      a1.connect(f); a2.connect(f); f.connect(mix); mix.connect(out);
+      a1.start(t); a2.start(t); lfo.start(t);
+      nodes = [a1, a2, lfo];
+      return {
+        set: function (o) {
+          out.gain.setTargetAtTime(clamp(o.level || 0, 0, 1) * (red ? 0.07 : 0.05), ctx.currentTime, 0.06);
+          if (pan && o.pan != null) pan.pan.setTargetAtTime(clamp(o.pan, -1, 1) * 0.6, ctx.currentTime, 0.05);
+        },
+        stop: stopper(out, nodes)
+      };
+    } catch (e) { return SILENT; }
+  }
+  function stopper(out, nodes) {
+    var done = false;
+    return function (fade) {
+      if (done) return;
+      done = true;
+      var now = ctx.currentTime, f = fade || 0.1;
+      out.gain.cancelScheduledValues(now);
+      out.gain.setTargetAtTime(0.0001, now, f / 3);
+      nodes.forEach(function (n) { try { n.stop(now + f + 0.3); } catch (e) { /* already stopped */ } });
+    };
   }
 
   function set(on) {
@@ -238,5 +352,5 @@
   document.addEventListener("keydown", wake, { capture: true });
 
   sync();
-  window.ggSound = { play: play, enabled: enabled, set: set };
+  window.ggSound = { play: play, loop: loop, enabled: enabled, set: set };
 })();

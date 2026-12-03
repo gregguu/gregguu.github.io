@@ -99,7 +99,7 @@
     requestAnimationFrame(frame);
   }
 
-  function sfx(name) { if (window.ggSound) window.ggSound.play(name); }
+  function sfx(name, opt) { if (window.ggSound) window.ggSound.play(name, opt); }
 
   function showMenu() {
     dialog.showModal();
@@ -135,9 +135,10 @@
         { transform: "translate(0, 0) scale(1)", opacity: 1 },
         { transform: "translate(" + d.x + "px, " + d.y + "px) scale(0.15)", opacity: 0 }
       ], { duration: 300, delay: i * 80, easing: "cubic-bezier(0.55, 0, 0.75, 0.2)", fill: "forwards" });
+      setTimeout(function () { sfx("swish", { i: i }); }, i * 80 + 60); // as it picks up speed
       anim.onfinish = function () {
         gulp();
-        sfx("tuck");
+        sfx("pop", { i: i }); // as it lands in the button
         left -= 1;
         if (left === 0) { busy = false; showMenu(); }
       };
@@ -172,6 +173,7 @@
         { transform: "translate(" + d.x + "px, " + d.y + "px) scale(0.15)", opacity: 0 },
         { transform: "translate(0, 0) scale(1)", opacity: 1 }
       ], { duration: 360, delay: i * 80, easing: "cubic-bezier(0.2, 1.3, 0.4, 1)", fill: "backwards" });
+      setTimeout(function () { sfx("unpop", { i: i }); }, i * 80); // as it springs back out
       if (i === 0) gulp();
       out.onfinish = function () { out.cancel(); };
     });

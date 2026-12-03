@@ -1,0 +1,108 @@
+/*
+ * Art for "Detailed graphics": pixel asteroids, the ship and its laser bolts
+ * (made with PixelLab), used by the game, the warp and the secret.
+ * The Graphics switch in the menu turns it off, and everything goes back to
+ * the plain drawn shapes. The choice is saved.
+ */
+(function () {
+  "use strict";
+
+  var KEY = "gg-gfx";
+  var root = document.documentElement;
+  var me = document.currentScript && document.currentScript.src;
+  var IMG = me ? me.replace(/js\/art\.js.*$/, "img/") : "/assets/img/";
+  var UP = 4; // pixel art is enlarged 4x with hard edges, so it stays crisp when drawn smooth and rotated
+  var loaded = false, waiting = [];
+
+  function detailedChoice() {
+    try { return localStorage.getItem(KEY) !== "simple"; } catch (e) { return true; }
+  }
+
+  // cut one tile out of a sheet, trim the empty edges, enlarge it with hard pixels
+  function tile(img, x, y, w, h) {
+    var c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    var g = c.getContext("2d");
+    g.drawImage(img, x, y, w, h, 0, 0, w, h);
+    var d = g.getImageData(0, 0, w, h).data;
+    var x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
+      if (d[(j * w + i) * 4 + 3] > 8) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+    }
+    if (x1 < 0) return null;
+    var tw = x1 - x0 + 1, th = y1 - y0 + 1;
+    var out = document.createElement("canvas");
+    out.width = tw * UP; out.height = th * UP;
+    var o = out.getContext("2d");
+    o.imageSmoothingEnabled = false;
+    o.drawImage(c, x0, y0, tw, th, 0, 0, tw * UP, th * UP);
+    return { c: out, w: tw, h: th };
+  }
+
+  function load(src) {
+    return new Promise(function (res, rej) {
+      var im = new Image();
+      im.onload = function () { res(im); };
+      im.onerror = rej;
+      im.src = IMG + src;
+    });
+  }
+
+  var art = {
+    rocksBig: [], rocksSmall: [], shipLight: null, shipDark: null, bolt: null, boltAuto: null, burst: null,
+    detailed: function () { return loaded && detailedChoice(); },
+    // the ship follows the theme, like the drawn one: white at night, dark navy by day
+    ship: function () { return root.getAttribute("data-theme") === "dark" ? art.shipLight : art.shipDark; },
+    onReady: function (fn) { if (loaded) fn(); else waiting.push(fn); },
+    // draw a sprite centred on x, y, `w` pixels wide, turned by `angle`
+    draw: function (ctx, s, x, y, w, angle) {
+      if (!s) return;
+      var h = w * s.h / s.w;
+      ctx.save();
+      ctx.translate(x, y);
+      if (angle) ctx.rotate(angle);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(s.c, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    }
+  };
+  window.ggArt = art;
+
+  Promise.all([load("art/asteroids.png"), load("art/ships.png")]).then(function (im) {
+    var rocks = im[0], ships = im[1], i;
+    for (i = 0; i < 4; i++) art.rocksBig.push(tile(rocks, i * 128, 0, 128, 128));
+    var skip = { 2: 1, 9: 1, 13: 1 }; // three odd shapes left out
+    for (i = 0; i < 16; i++) if (!skip[i]) art.rocksSmall.push(tile(rocks, (i % 8) * 64, 128 + Math.floor(i / 8) * 64, 64, 64));
+    // ships.png: the white ship (dark mode), the same ship in dark navy (light mode), two bolts, a hit burst
+    art.shipLight = tile(ships, 0, 0, 64, 64);
+    art.shipDark = tile(ships, 64, 0, 64, 64);
+    art.bolt = tile(ships, 128, 16, 32, 32);
+    art.boltAuto = tile(ships, 160, 16, 32, 32);
+    art.burst = tile(ships, 192, 16, 32, 32);
+    art.rocksBig = art.rocksBig.filter(Boolean);
+    art.rocksSmall = art.rocksSmall.filter(Boolean);
+    loaded = true;
+    waiting.forEach(function (fn) { fn(); });
+    waiting = [];
+    document.dispatchEvent(new CustomEvent("gfxchange"));
+  }, function () { /* art failed to load: simple shapes it is */ });
+
+  // ---------- the Graphics switch in the menu ----------
+  function sync() {
+    var on = detailedChoice();
+    root.setAttribute("data-gfx", on ? "detailed" : "simple");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-setting-gfx]"), function (b) {
+      b.setAttribute("aria-checked", on ? "true" : "false");
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-setting-gfx]") : null;
+    if (!b) return;
+    var on = !detailedChoice();
+    try { localStorage.setItem(KEY, on ? "detailed" : "simple"); } catch (err) { /* storage unavailable */ }
+    sync();
+    if (window.ggSound) window.ggSound.play(on ? "on" : "off");
+    document.dispatchEvent(new CustomEvent("gfxchange"));
+  });
+  sync();
+})();

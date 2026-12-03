@@ -92,6 +92,19 @@
     ctx.translate(x, y);
     ctx.rotate(angle + Math.PI / 2);
     ctx.scale(scale, scale);
+    var art = window.ggArt;
+    if (art && art.detailed()) { // Detailed graphics: the pixel ship, with its engine glow
+      ctx.globalCompositeOperation = "lighter";
+      var r = 9 + 14 * flame, g = ctx.createRadialGradient(0, 22, 0, 0, 22 + r * 0.4, r);
+      g.addColorStop(0, "rgba(255,215,130,0.9)");
+      g.addColorStop(1, "rgba(255,110,40,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 22 + r * 0.4, r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+      art.draw(ctx, art.ship(), 0, 0, 42, 0);
+      ctx.restore();
+      return;
+    }
     ctx.fillStyle = C.flame;
     ctx.beginPath(); ctx.moveTo(-5, 12); ctx.lineTo(0, 12 + 30 * flame); ctx.lineTo(5, 12); ctx.closePath(); ctx.fill();
     ctx.fillStyle = C.shade;
@@ -275,7 +288,10 @@
 
     var t0 = performance.now(), lastS = 0, done = false, prev = t0;
     var tunnel = makeTunnel(W, H);
-    var cues = [[0, "portalOpen"], [0.3, "fly"], [1.75, "enter"], [2.2, "hyper"], [2.45, "portalOpen"], [4.0, "enter"]];
+    var cues = [[0, "portalOpen"], [1.75, "enter"], [2.2, "hyper"], [2.45, "portalOpen"], [4.0, "enter"]];
+    // continuous sound: the portal hums while it's open, the engine follows the ship
+    var snd = window.ggSound, hum = snd ? snd.loop("hum") : null, eng = null, eng2 = null;
+    function quiet() { if (hum) hum.stop(0.2); if (eng) eng.stop(0.1); if (eng2) eng2.stop(0.1); }
     // 0-0.55s portal opens, 0.25-1.75s ship curves in, 1.9-2.2s the portal
     // swallows the screen, then hyperspace until the page changes
     // in hyperspace a second portal opens ahead and the ship curves into that one too
@@ -286,6 +302,7 @@
     function go() {
       if (done) return;
       done = true;
+      quiet();
       try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now() })); } catch (e) { /* storage unavailable */ }
       location.href = href;
     }
@@ -307,9 +324,13 @@
         var gate = easeOutBack(clamp((t - 2.45) / 0.45, 0, 1));
         var hit = clamp((t - 4.0) / 0.15, 0, 1);
         drawPortal(ctx, hcx, hcy, 75 * gate * (1 + Math.sin(t * 6) * 0.04) * (1 + hit * 0.3), t * 6, C.dark);
+        if (hum) { hum.stop(0.15); hum = null; }
         if (t >= 2.65 && into < 1) {
           if (!hsPath) hsPath = spiralPath(hcx, hcy, hsx, hsy, W, H);
           var v = 1 - Math.pow(1 - into, 1.7);
+          if (snd && !eng2) eng2 = snd.loop("engine");
+          if (eng2) eng2.set({ speed: 0.5 + 0.5 * Math.pow(1 - into, 0.7), pan: (hsPath(v).x / W) * 2 - 1, depth: 1 - into * 0.8 });
+          if (into > 0.96 && eng2) { eng2.stop(0.08); eng2 = { set: function () {}, stop: function () {} }; }
           var hp = hsPath(v), ha = hsPath(Math.min(1, v + 0.005));
           var hd = Math.hypot(hp.x - hcx, hp.y - hcy) / Math.max(1, Math.hypot(hsx - hcx, hsy - hcy));
           var hdepth = Math.max(0.07, 2.0 * Math.pow(Math.min(1, hd), 0.75));
@@ -358,6 +379,7 @@
       // the portal opens and stays open, pulsing, then flares when the ship goes in
       var entered = clamp((t - 1.75) / 0.15, 0, 1);
       var pulse = 1 + Math.sin(t * 6) * 0.04;
+      if (hum) hum.set({ level: open * (1 - clamp((t - 1.9) / 0.3, 0, 1)), pan: (px / W) * 2 - 1 });
       drawPortal(ctx, px, py, R * open * pulse * (1 + entered * 0.25), t * 6, C.dark);
 
       if (s < 1) {
@@ -373,7 +395,10 @@
         ctx.globalAlpha = 1 - clamp((s - 0.97) / 0.03, 0, 1);
         drawShip(ctx, C, here.x, here.y, heading, depth, clamp(0.6 + speed * 6, 0.6, 2));
         ctx.restore();
+        if (t >= 0.25 && snd && !eng) eng = snd.loop("engine");
+        if (eng) eng.set({ speed: clamp(speed / 1.5, 0.15, 1), pan: (here.x / W) * 2 - 1, depth: depth });
       }
+      if (entered > 0 && eng) { eng.stop(0.06); eng = { set: function () {}, stop: function () {} }; }
       if (entered > 0) glowAt(ctx, px, py, R * (1.2 + entered), 0.9 * entered); // the flash as it goes through
 
       // the portal grows until it swallows the screen: hyperspace pours out of it
@@ -447,6 +472,7 @@
     var C = colours();
     if (red) C.flame = "#FF3346";
     var cues = red ? [[0, "redPortal"], [0.85, "arrive"]] : [[0.85, "arrive"]];
+    var snd = window.ggSound, eng = null, hum = snd ? snd.loop(red ? "humRed" : "hum") : null;
     var cv = makeCanvas(), ctx = cv.ctx;
     var W = innerWidth, H = innerHeight;
     var head = document.querySelector(".site-header");
@@ -480,6 +506,7 @@
       }
       // stays open, pulsing, while the ship comes out, then closes behind it
       var shut = clamp((t - 2.0) / 0.4, 0, 1);
+      if (hum) hum.set({ level: close * (1 - shut) });
       var ringR = close < 1 ? hole : PR * (1 + Math.sin(t * 6) * 0.04) * (1 - easeIn(shut));
       if (ringR > 1) drawPortal(ctx, hx, hy, Math.min(ringR, 110), t * 6, C.dark, red);
 
@@ -489,6 +516,7 @@
       //    over for the landing; its trail catches up with it as it goes
       if (fly >= 1 && target && !landed) {
         landed = true;
+        if (eng) eng.stop(0.25);
         if (target.home && typeof window.ggShipLand === "function") {
           var back = outPath(0.01);
           var spd = Math.hypot(target.x - back.x, target.y - back.y) / 0.01 * (2.2 / 1.3); // speed at the end of the curve
@@ -513,11 +541,15 @@
         trail.push({ x: here.x, y: here.y, w: depth });
         if (trail.length > 26) trail.shift();
         drawTrail(ctx, C, trail);
+        if (snd && !eng) eng = snd.loop("engine");
+        if (eng) eng.set({ speed: 0.3 + 0.7 * fly, pan: (here.x / W) * 2 - 1, depth: depth });
         drawShip(ctx, C, here.x, here.y, Math.atan2(next.y - here.y, next.x - here.x), depth, 1.2 - u * 0.5);
         glowAt(ctx, here.x, here.y, 26, 0.6 * (1 - clamp(fly / 0.3, 0, 1)), red); // still glowing as it leaves the light
       }
 
       if (t < 2.45) { requestAnimationFrame(frame); return; }
+      if (hum) hum.stop(0.2);
+      if (eng) eng.stop(0.2);
       window.ggWarping = false;
       cv.el.remove();
       if (info.done) info.done();
