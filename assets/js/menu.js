@@ -210,12 +210,15 @@
     });
   });
 
-  // the warp setting, remembered in this browser
+  // the animation setting (the warp and breaking asteroids), remembered in this browser
   var toggle = dialog.querySelector("[data-setting-warp]");
   function warpOn() {
     try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; }
   }
-  function render() { toggle.setAttribute("aria-checked", warpOn() ? "true" : "false"); }
+  function render() {
+    toggle.setAttribute("aria-checked", warpOn() ? "true" : "false");
+    document.documentElement.setAttribute("data-anim", warpOn() ? "on" : "off"); // the CSS follows it too
+  }
   toggle.addEventListener("click", function () {
     try { localStorage.setItem(KEY, warpOn() ? "off" : "on"); } catch (e) { /* storage unavailable */ }
     render();

@@ -115,6 +115,7 @@
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .rock.is-open .rock__card { animation: none; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
   .tt__stars i { animation: none !important; }
   .menu.is-shown .stagger { transition-delay: 0s !important; }
@@ -524,7 +525,8 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
 }
 .rock__link:hover .rock__name,
 .rock__link:focus-visible .rock__name { border-color: var(--signal); color: var(--signal); }
-.rock.is-open .rock__name { opacity: 0; }
+.rock.is-open .rock__name,
+.rock.is-breaking .rock__name { opacity: 0; }
 
 .rock__card {
   position: absolute;
@@ -553,6 +555,16 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   transform: translate(calc(-50% + var(--shift, 0px)), calc(-50% + var(--shift-y, 0px))) scale(1);
   transition-delay: 0s;
 }
+/* Breaking out of the rock: it starts small and tilted, overshoots, then settles */
+@keyframes card-burst {
+  0% { opacity: 0; transform: translate(calc(-50% + var(--shift, 0px)), calc(-50% + var(--shift-y, 0px))) scale(0.25) rotate(-8deg); }
+  55% { opacity: 1; transform: translate(calc(-50% + var(--shift, 0px)), calc(-50% + var(--shift-y, 0px))) scale(1.07) rotate(1.5deg); }
+  100% { opacity: 1; transform: translate(calc(-50% + var(--shift, 0px)), calc(-50% + var(--shift-y, 0px))) scale(1) rotate(0deg); }
+}
+.rock.is-open.is-bursting .rock__card { animation: card-burst 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+/* Animations switched off in the menu: the card is just there */
+html[data-anim="off"] .rock__card { transition: none; }
+html[data-anim="off"] .rock.is-open .rock__card { animation: none; }
 /* Only the newest card stays big; older ones shrink to a small tag */
 .rock.is-open.is-compact .rock__card {
   width: max-content;
