@@ -12,7 +12,7 @@ description: Gregory Guzman, Computer Science student at John Abbott College and
     <p class="lede">I'm a {{ profile.program }} student at {{ profile.school }}. I write plugins for Minecraft servers, make games, and run my own business, <a href="{{ profile.links.business }}">SystemBuddy</a>.</p>
   </header>
 
-  <section class="about__block" aria-labelledby="path-title">
+  <section class="about__block" data-reveal aria-labelledby="path-title">
     <h2 id="path-title">How I got here</h2>
     <ol class="path">
       {% for step in site.data.path %}
@@ -25,7 +25,7 @@ description: Gregory Guzman, Computer Science student at John Abbott College and
     </ol>
   </section>
 
-  <section class="about__block" aria-labelledby="sb-title">
+  <section class="about__block" data-reveal aria-labelledby="sb-title">
     <h2 id="sb-title">SystemBuddy</h2>
     <div>
       <p class="about__short">My business: help desk, IT operations and HR in one platform, in English or French.</p>
@@ -39,7 +39,7 @@ description: Gregory Guzman, Computer Science student at John Abbott College and
     </div>
   </section>
 
-  <section class="about__block" aria-labelledby="skills-title">
+  <section class="about__block" data-reveal aria-labelledby="skills-title">
     <h2 id="skills-title">Skills</h2>
     <dl class="skills">
       {% for group in site.data.skills %}
@@ -51,7 +51,7 @@ description: Gregory Guzman, Computer Science student at John Abbott College and
     </dl>
   </section>
 
-  <section class="about__block" aria-labelledby="beyond-title">
+  <section class="about__block" data-reveal aria-labelledby="beyond-title">
     <h2 id="beyond-title">Beyond class</h2>
     <ul class="beyond">
       {% for h in extras.hackathons %}
@@ -66,7 +66,7 @@ description: Gregory Guzman, Computer Science student at John Abbott College and
     </ul>
   </section>
 
-  <section class="about__block" aria-labelledby="education-title">
+  <section class="about__block" data-reveal aria-labelledby="education-title">
     <h2 id="education-title">Education</h2>
     <ul class="beyond">
       <li><strong>{{ profile.school }}</strong> <span>{{ profile.program }}</span></li>

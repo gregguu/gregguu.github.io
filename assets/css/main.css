@@ -730,6 +730,50 @@ kbd {
   border-top: 1px solid var(--rule);
 }
 .about__block h2 { font-size: var(--step-2); }
+
+/* Opening as you scroll (reveal.js): the top rule draws across as a bright line,
+   the section opens down from it, then its parts come in order */
+.about__block { position: relative; }
+.about__block::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--signal);
+  box-shadow: 0 0 10px var(--signal);
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+  pointer-events: none;
+}
+.reveal-on .about__block.will-reveal { clip-path: inset(0 0 100% 0); }
+.reveal-on .about__block.is-revealed { animation: block-open 0.6s cubic-bezier(0.33, 1, 0.68, 1) 0.2s both; }
+.reveal-on .about__block.is-revealed::before { animation: rule-draw 0.95s ease-out both; }
+.reveal-on .is-revealed .keys li,
+.reveal-on .is-revealed .beyond li,
+.reveal-on .is-revealed .skills > div,
+.reveal-on .is-revealed .path li > * {
+  animation: part-in 0.4s cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation-delay: calc(0.45s + var(--i, 0) * 0.06s);
+}
+.reveal-on .is-revealed .path li > * { animation-delay: calc(0.55s + var(--i, 0) * 0.28s); }
+.reveal-on .is-revealed .path li::before { animation: badge-pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both; animation-delay: calc(0.42s + var(--i, 0) * 0.28s); }
+.reveal-on .is-revealed .path li::after { transform-origin: left; animation: line-draw 0.4s ease-out both; animation-delay: calc(0.6s + var(--i, 0) * 0.28s); }
+@keyframes block-open {
+  from { clip-path: inset(0 0 calc(100% - 2px) 0); }
+  to { clip-path: inset(0 0 -12px 0); }
+}
+@keyframes rule-draw {
+  0% { transform: scaleX(0); opacity: 1; }
+  30% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+@keyframes part-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(-4px -8px -8px -4px); }
+}
+@keyframes badge-pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes line-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .about__short { margin-bottom: 0.9rem; max-width: 34em; }
 .about__link { margin: 1rem 0 0; font-family: var(--font-head); font-weight: 600; }
 
