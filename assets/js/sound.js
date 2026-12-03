@@ -10,8 +10,9 @@
   "use strict";
 
   var KEY = "gg-sound";
-  var VOLUME = 0.5;
+  var VOLUME = 0.7;
   var ctx = null, master = null, noiseBuf = null;
+  var trim = 1; // the volume correction for the sound being played (see LEVEL below)
   var last = {};
 
   function enabled() {
@@ -59,7 +60,7 @@
     osc.type = o.type || "sine";
     osc.frequency.setValueAtTime(o.f, t);
     if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + (o.slide || dur));
-    envelope(g, t, a, o.vol || 0.2, hold, r);
+    envelope(g, t, a, Math.min(0.9, (o.vol || 0.2) * trim), hold, r);
     osc.connect(g);
     var out = g;
     if (o.lp) {
@@ -96,7 +97,7 @@
     filt.frequency.setValueAtTime(o.f || 1000, t);
     if (o.to) filt.frequency.exponentialRampToValueAtTime(o.to, t + (o.slide || dur));
     var g = ctx.createGain();
-    envelope(g, t, a, o.vol || 0.2, hold, r);
+    envelope(g, t, a, Math.min(0.9, (o.vol || 0.2) * trim), hold, r);
     src.connect(filt);
     filt.connect(g);
     g.connect(master);
@@ -152,9 +153,15 @@
       noise({ type: "lowpass", f: 300, to: 1800, a: 0.4, hold: 0.4, r: 0.6, vol: 0.12 });
       tone({ f: 90, to: 200, a: 0.3, hold: 0.5, r: 0.5, vol: 0.08, type: "sawtooth", lp: 600 });
     },
+    // a swell that builds for 0.3s and peaks the moment the ship goes through
+    suck: function () {
+      noise({ type: "highpass", f: 600, to: 4000, slide: 0.3, a: 0.29, r: 0.03, vol: 0.12 });
+      tone({ f: 200, to: 900, slide: 0.3, a: 0.29, r: 0.03, vol: 0.05, type: "sawtooth", lp: 2000 });
+    },
     enter: function () {
       tone({ f: 1600, to: 70, slide: 0.4, a: 0.005, r: 0.45, vol: 0.14 });
       noise({ f: 1500, to: 200, q: 2, a: 0.005, r: 0.4, vol: 0.12 });
+      tone({ f: 90, to: 38, slide: 0.5, a: 0.004, r: 0.6, vol: 0.22 }); // the boom
     },
     hyper: function () {
       noise({ type: "lowpass", f: 250, to: 900, q: 2, a: 0.3, hold: 1.0, r: 0.6, vol: 0.14 });
@@ -252,6 +259,10 @@
     }
   };
   // fast repeaters are spaced out so they never turn into a buzz
+  // Loudness correction per sound, measured from offline renders so that clicks and
+  // menu sounds sit a little under the warp, and big moments (explosion, shatter) on top
+  var LEVEL = {"tap": 9.74, "on": 1.56, "off": 1.53, "swish": 8.54, "pop": 2.54, "unpop": 2.48, "menuOpen": 1.56, "menuClose": 3.61, "portalOpen": 0.81, "enter": 1.21, "hyper": 0.92, "arrive": 1.38, "land": 0.86, "shoot": 2.24, "hit": 6.85, "smash": 2.78, "crack": 1.66, "damage": 0.95, "explode": 0.71, "respawn": 1.84, "power": 1.94, "alarm": 0.85, "redPortal": 0.88, "glitch": 2.54, "key": 3.53, "granted": 0.79, "laugh": 1.1, "whoosh": 2.61, "panic": 1.01, "worried": 0.94, "blip": 2.27, "aha": 1.97, "zap": 1.04, "shatter": 0.94, "success": 1.89, "sparkle": 1.64, "uturn": 1.02};
+  LEVEL.suck = 1;
   var GAP = { shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04, swish: 0.03, pop: 0.03, unpop: 0.03, blip: 0.05 };
 
   function play(name, opt) {
@@ -260,7 +271,9 @@
     var now = ctx.currentTime;
     if (last[name] !== undefined && now - last[name] < (GAP[name] || 0.03)) return;
     last[name] = now;
+    trim = LEVEL[name] || 1;
     try { fn(opt || {}); } catch (e) { /* a missing audio feature shouldn't break the page */ }
+    trim = 1;
   }
 
   // Continuous sounds that follow what's on screen, updated every frame:
@@ -301,7 +314,7 @@
       a1.type = red ? "sawtooth" : "sine"; a2.type = red ? "sawtooth" : "triangle";
       a1.frequency.value = red ? 73.4 : 146.8; a2.frequency.value = red ? 77.8 : 220;
       var f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = red ? 500 : 1400;
-      lfo.frequency.value = red ? 3 : 5.5; depth.gain.value = 0.35; mix.gain.value = 1;
+      lfo.frequency.value = red ? 2.2 : 2.8; depth.gain.value = 0.14; mix.gain.value = 1; // a slow, subtle shimmer
       lfo.connect(depth); depth.connect(mix.gain);
       a1.connect(f); a2.connect(f); f.connect(mix); mix.connect(out);
       a1.start(t); a2.start(t); lfo.start(t);

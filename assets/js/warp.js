@@ -288,7 +288,7 @@
 
     var t0 = performance.now(), lastS = 0, done = false, prev = t0;
     var tunnel = makeTunnel(W, H);
-    var cues = [[0, "portalOpen"], [1.75, "enter"], [2.2, "hyper"], [2.45, "portalOpen"], [4.0, "enter"]];
+    var cues = [[0, "portalOpen"], [1.45, "suck"], [1.75, "enter"], [2.2, "hyper"], [2.45, "portalOpen"], [3.7, "suck"], [4.0, "enter"]];
     // continuous sound: the portal hums while it's open, the engine follows the ship
     var snd = window.ggSound, hum = snd ? snd.loop("hum") : null, eng = null, eng2 = null;
     function quiet() { if (hum) hum.stop(0.2); if (eng) eng.stop(0.1); if (eng2) eng2.stop(0.1); }

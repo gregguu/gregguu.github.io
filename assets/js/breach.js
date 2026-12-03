@@ -581,11 +581,11 @@
     var L = layout(ctx, W, H);
     var trail = [], lastS = 0, flash = 0, shards = [], tablet = null;
     var snd = window.ggSound, hum = snd ? snd.loop("humRed") : null, eng = null;
-    var cues = [[0, "alarm"], [0.05, "glitch"], [0.45, "redPortal"], [T_FLY1, "enter"], [T_REALM, "glitch"],
+    var cues = [[0, "alarm"], [0.05, "glitch"], [0.45, "redPortal"], [T_FLY1 - 0.3, "suck"], [T_FLY1, "enter"], [T_REALM, "glitch"],
       [T_REALM + 2.42, "laugh"], [T_REALM + SB_PORTAL, "portalOpen"], [T_REALM + SB_IN0, "whoosh"], [T_REALM + SB_IN1, "land"],
       [T_REALM + SB_IN1 + 0.02, "panic"], [T_REALM + 3.15, "laugh"], [T_REALM + PANIC1 + 0.05, "worried"],
       [T_REALM + FOCUS1, "aha"], [T_REALM + AHA1, "zap"], [T_REALM + ZAP1, "shatter"], [T_REALM + ZAP1 + 0.15, "success"],
-      [T_REALM + CENTER1 - 0.05, "sparkle"], [T_REALM + TURN0, "uturn"], [T_REALM + DIVE, "enter"]];
+      [T_REALM + CENTER1 - 0.05, "sparkle"], [T_REALM + TURN0, "uturn"], [T_REALM + DIVE - 0.3, "suck"], [T_REALM + DIVE, "enter"]];
     var t0 = performance.now(), prev = t0, finished = false;
 
     function quiet() { if (hum) hum.stop(0.2); if (eng) eng.stop(0.1); }
@@ -778,7 +778,7 @@
               tg.addColorStop(1, "rgba(56,180,255,0)");
               ctx.fillStyle = tg;
               ctx.beginPath(); ctx.arc(tablet.x, tablet.y, st.F * 0.16, 0, Math.PI * 2); ctx.fill();
-              if (Math.random() < 0.25) sfx("blip");
+              if (Math.floor(rt / 0.22) !== Math.floor((rt - dt) / 0.22)) sfx("blip"); // a steady tap rhythm
             }
             if (st.mode === "panic") bang(ctx, st.x, st.y + G.head - 22, easeOutBack(clamp((rt - SB_IN1) / 0.15, 0, 1)), false);
             if (st.mode === "aha") bang(ctx, st.x, st.y + G.head - 22, easeOutBack(clamp(st.k * 2, 0, 1)), true);
