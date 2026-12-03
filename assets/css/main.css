@@ -1052,6 +1052,14 @@ kbd {
   100% { transform: translate(0, 0); }
 }
 #main.is-hit { animation: screen-hit 0.16s steps(3, end); }
+/* ...then it breaks apart block by block into the home page: the old page is a
+   still picture with holes opening in it, the pieces fly on top */
+.shatter-fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 70; view-transition-name: gg-shatter; }
+.is-shattering::view-transition-old(root),
+.is-shattering::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.is-shattering::view-transition-group(gg-shatter),
+.is-shattering::view-transition-new(gg-shatter) { animation: none; }
+.is-shattering::view-transition-old(gg-shatter) { animation: none; opacity: 0; }
 
 /* ---------- Footer ---------- */
 
