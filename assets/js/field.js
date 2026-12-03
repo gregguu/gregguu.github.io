@@ -363,9 +363,10 @@
       try { return localStorage.getItem("gg-anim") !== "off"; } catch (e) { return true; }
     }
 
-    // A project rock giving way: it shudders and glows for a moment, then breaks
-    // into pieces of itself, light bursts out of the middle and the card pops out
-    var CHARGE = 0.16, REVEAL = 0.24, breaks = [];
+    // A project rock giving way: it shudders and glows for a moment, then bursts
+    // into pieces of itself. The pieces hang for a beat, then get pulled back
+    // together, glowing, into the spot where its card forms
+    var CHARGE = 0.16, OUT = 0.24, MEET = 0.6, breaks = [];
     function crack(p) {
       if (p.open || p.hidden || p.cracking != null) return;
       sfx("crack");
@@ -378,31 +379,38 @@
 
     function breakRock(p) {
       p.cracking = null;
-      shake(9, 0.3);
+      shake(6, 0.2);
+      var to = placeCard(p);
       // pie-slice pieces with jagged edges, each one flying out along its middle
       var n = 7, start = Math.random() * Math.PI * 2, cuts = [];
       for (var i = 0; i < n; i++) cuts.push(start + (i + (Math.random() - 0.5) * 0.5) * (Math.PI * 2 / n));
       var shards = cuts.map(function (a0, i) {
-        var a1 = cuts[(i + 1) % n] + (i === n - 1 ? Math.PI * 2 : 0), mid = (a0 + a1) / 2, sp = 140 + Math.random() * 120;
+        var a1 = cuts[(i + 1) % n] + (i === n - 1 ? Math.PI * 2 : 0), mid = (a0 + a1) / 2, sp = (300 + Math.random() * 140) * Math.min(1.2, p.r / 60);
         return { a0: a0, a1: a1, j0: 0.35 + Math.random() * 0.3, j1: 0.35 + Math.random() * 0.3, mid: mid,
-          dx: 0, dy: 0, vx: Math.cos(mid) * sp, vy: Math.sin(mid) * sp - 30, rot: 0, spin: (Math.random() - 0.5) * 7 };
+          dx: 0, dy: 0, vx: Math.cos(mid) * sp, vy: Math.sin(mid) * sp, rot: 0, spin: (Math.random() - 0.5) * 7,
+          swirl: (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 18), k: 0 };
       });
-      breaks.push({ x: p.x, y: p.y, r: p.r, rot: p.rot, art: p.art, points: p.points, cracks: p.cracks, shards: shards, t: 0 });
-      rings.push({ x: p.x, y: p.y, r: p.r * 0.6, life: 0.45, max: 0.45, speed: 320, color: C.shot, width: fancy() ? 4 : 3 });
-      burst(p.x, p.y, C.shot, 22);
-      burst(p.x, p.y, C.edge, 26);
-      for (var k = 0; k < 6; k++) puff(p.x, p.y, "smoke", 1.6);
-      p.reveal = REVEAL; // the card waits a moment, so the break is seen first
-      p.hidden = true;   // the rock itself is now in pieces
+      breaks.push({ x: p.x, y: p.y, r: p.r, rot: p.rot, art: p.art, points: p.points, cracks: p.cracks, shards: shards, t: 0,
+        tx: to.x - p.x, ty: to.y - p.y, met: false, p: p });
+      rings.push({ x: p.x, y: p.y, r: p.r * 0.6, life: 0.35, max: 0.35, speed: 300, color: C.shot, width: fancy() ? 4 : 3 });
+      burst(p.x, p.y, C.edge, 22);
+      p.hidden = true; // the rock itself is now in pieces
       p.el.classList.add("is-breaking");
+    }
+
+    // the pieces meet: a flash, a ring, and the card pops out of the light
+    function meet(b) {
+      b.met = true;
+      var x = b.x + b.tx, y = b.y + b.ty;
+      shake(7, 0.25);
+      rings.push({ x: x, y: y, r: b.r * 0.4, life: 0.5, max: 0.5, speed: 420, color: C.shot, width: fancy() ? 4 : 3 });
+      burst(x, y, C.shot, 30);
+      sfx("power");
+      openCard(b.p, true);
     }
 
     function updateBreaks(dt) {
       projects.forEach(function (p) {
-        if (p.reveal != null) {
-          p.reveal -= dt;
-          if (p.reveal <= 0) { p.reveal = null; openCard(p, true); }
-        }
         if (p.cracking == null) return;
         p.cracking += dt;
         p.flash = 0.05;
@@ -412,17 +420,27 @@
         var b = breaks[i];
         b.t += dt;
         b.shards.forEach(function (sh) {
-          sh.dx += sh.vx * dt; sh.dy += sh.vy * dt;
-          sh.vx *= 0.96; sh.vy = sh.vy * 0.96 + 160 * dt;
-          sh.rot += sh.spin * dt;
+          sh.rot += sh.spin * dt * (1 + sh.k * 3); // spins faster as it's pulled in
+          if (b.t < OUT) { // burst out, slowing right down
+            sh.dx += sh.vx * dt; sh.dy += sh.vy * dt;
+            sh.vx *= Math.pow(0.0008, dt); sh.vy *= Math.pow(0.0008, dt);
+            sh.fx = sh.dx; sh.fy = sh.dy;
+          } else { // pulled back in, curving, to where the card will be
+            var k = Math.min(1, (b.t - OUT) / (MEET - OUT));
+            sh.k = k * k * k;
+            var ox = sh.fx + (b.tx - sh.fx) * sh.k, oy = sh.fy + (b.ty - sh.fy) * sh.k;
+            var nx = -(b.ty - sh.fy), ny = b.tx - sh.fx, nl = Math.hypot(nx, ny) || 1, bend = Math.sin(sh.k * Math.PI) * sh.swirl;
+            sh.dx = ox + nx / nl * bend; sh.dy = oy + ny / nl * bend;
+          }
         });
-        if (b.t > 1.1) breaks.splice(i, 1);
+        if (!b.met && b.t >= MEET) meet(b);
+        if (b.t > MEET + 0.45) breaks.splice(i, 1);
       }
     }
 
-    function openCard(p, animated) {
-      // keep the card on screen when the rock sits near an edge (worked out first,
-      // so the card pops out already in the right place)
+    // Keep the card on screen when the rock sits near an edge. Worked out before
+    // it opens, so the pieces know where to meet. Returns the card's centre.
+    function placeCard(p) {
       var card = p.el.querySelector(".rock__card");
       p.el.classList.remove("is-compact");
       var half = card.offsetWidth / 2, shift = 0;
@@ -433,21 +451,15 @@
       if (p.y - halfH < 10) shiftY = 10 + halfH - p.y;
       else if (p.y + halfH > H - 10) shiftY = H - 10 - halfH - p.y;
       p.el.style.setProperty("--shift-y", Math.round(shiftY) + "px");
+      return { x: p.x + Math.round(shift), y: p.y + Math.round(shiftY) };
+    }
 
+    function openCard(p, animated) {
+      if (!animated) placeCard(p);
       p.open = true;
       p.el.classList.toggle("is-bursting", !!animated);
       p.el.classList.add("is-open");
       focusCard(p);
-      if (animated) for (var i = 0; i < 9; i++) { // bits of rock thrown out with the pieces
-        var a = (i / 9) * Math.PI * 2 + Math.random() * 0.4;
-        var s = 90 + Math.random() * 120;
-        chunks.push({
-          x: p.x + Math.cos(a) * p.r * 0.4, y: p.y + Math.sin(a) * p.r * 0.4,
-          vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: p.r * (0.22 + Math.random() * 0.14),
-          rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 6, life: 0.9, points: outline(7, Math.random),
-          art: Math.floor(Math.random() * 64)
-        });
-      }
       var clip = p.el.querySelector("video[data-clip]");
       if (clip) {
         if (!clip.src) clip.src = clip.getAttribute("data-clip");
@@ -887,29 +899,35 @@
       ctx.lineTo(Math.cos(sh.a1 - 0.16) * R * sh.j1, Math.sin(sh.a1 - 0.16) * R * sh.j1);
       ctx.closePath();
     }
+    function glowAt(x, y, R, a, dark) {
+      if (a <= 0 || R <= 0) return;
+      ctx.save();
+      if (dark) ctx.globalCompositeOperation = "lighter";
+      var g = ctx.createRadialGradient(x, y, 0, x, y, R);
+      g.addColorStop(0, "rgba(255,250,235," + (dark ? 0.95 : 0.85) * a + ")");
+      g.addColorStop(0.4, "rgba(255,190,90," + 0.6 * a + ")");
+      g.addColorStop(1, "rgba(255,140,40,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
     function drawBreaks(art) {
       var dark = document.documentElement.getAttribute("data-theme") === "dark";
       breaks.forEach(function (b) {
-        var sp = art ? pick(art.rocksBig, b.art) : null, fade = Math.max(0, Math.min(1, (1.1 - b.t) / 0.5));
-        var lk = Math.max(0, 1 - b.t / 0.35);
-        if (lk > 0) {
-          ctx.save();
-          if (dark) ctx.globalCompositeOperation = "lighter";
-          var LR = b.r * (0.5 + 1.8 * (1 - lk));
-          var g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, LR);
-          g.addColorStop(0, "rgba(255,250,235," + (dark ? 0.95 : 0.85) * lk + ")");
-          g.addColorStop(0.4, "rgba(255,190,90," + 0.6 * lk + ")");
-          g.addColorStop(1, "rgba(255,140,40,0)");
-          ctx.fillStyle = g;
-          ctx.beginPath(); ctx.arc(b.x, b.y, LR, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-        }
-        var R = b.r * 1.4, hot = Math.max(0, 1 - b.t / 0.6);
+        var sp = art ? pick(art.rocksBig, b.art) : null;
+        var mx = b.x + b.tx, my = b.y + b.ty;
+        // a quick flash where it broke, then light gathering where the pieces will meet
+        glowAt(b.x, b.y, b.r * (0.6 + 1.2 * Math.min(1, b.t / 0.2)), Math.max(0, 1 - b.t / 0.2), dark);
+        var gather = b.t < OUT ? 0 : b.t < MEET ? Math.pow((b.t - OUT) / (MEET - OUT), 2) : Math.max(0, 1 - (b.t - MEET) / 0.4);
+        glowAt(mx, my, b.r * (b.t < MEET ? 0.4 + 0.9 * gather : 1.3 + 1.6 * (1 - gather)), gather, dark);
+        if (b.t >= MEET) return; // the pieces have become the card
+        var R = b.r * 1.4;
         b.shards.forEach(function (sh) {
+          var scale = 1 - 0.72 * sh.k, hot = Math.max(Math.max(0, 1 - b.t / 0.3), sh.k);
           ctx.save();
-          ctx.globalAlpha = fade;
           ctx.translate(b.x + sh.dx, b.y + sh.dy);
           ctx.rotate(sh.rot);
+          ctx.scale(scale, scale);
           ctx.save();
           wedge(sh, R);
           ctx.clip();
@@ -923,11 +941,17 @@
             ctx.stroke();
             ctx.restore();
           }
+          if (sh.k > 0) { // heating up as it's pulled in
+            if (dark) ctx.globalCompositeOperation = "lighter";
+            ctx.globalAlpha = sh.k * 0.85;
+            ctx.fillStyle = C.shot;
+            ctx.fillRect(-R, -R, R * 2, R * 2);
+          }
           ctx.restore();
-          if (hot > 0) { // the broken edges glow and cool off
-            ctx.globalAlpha = fade * hot;
+          if (hot > 0) { // the broken edges glow
+            ctx.globalAlpha = hot;
             ctx.strokeStyle = C.shot;
-            ctx.lineWidth = 2.5;
+            ctx.lineWidth = 2.5 / scale;
             ctx.beginPath();
             ctx.moveTo(Math.cos(sh.a0) * b.r * 0.95, Math.sin(sh.a0) * b.r * 0.95);
             ctx.lineTo(Math.cos(sh.a0 + 0.16) * R * sh.j0, Math.sin(sh.a0 + 0.16) * R * sh.j0);
