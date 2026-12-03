@@ -1,10 +1,11 @@
 /*
- * The secret: a dim >_ at the end of the footer. Click it and the site gets
- * "hacked". A red alert, a red portal, and the ship dives in. On the other
- * side a glitching skull runs `sudo rm -rf / --no-preserve-root` and starts
- * deleting the portfolio, until SystemBuddy spins out of a blue portal.
- * He panics, worries, works it out on his tablet, zaps the virus, and ends
- * on his thumbs up. Then the ship flies home.
+ * The secret: a dim >_ at the end of the footer. Click it and one of five
+ * incidents hits the site, picked by chance: a hack (a glitching skull runs
+ * `sudo rm -rf /`), a server down, a flood of tickets, failing backups, or a
+ * new hire who can't log in. An alert, a portal in the incident's colour, and
+ * the ship dives in. On the other side SystemBuddy spins out of a blue portal.
+ * He panics, worries, works it out on his tablet, fixes it, and ends on his
+ * thumbs up. Then the ship flies home.
  *
  * Detailed graphics use frames rendered from the 3D SystemBuddy (Meshy);
  * Simple graphics use the flat logo art. His eyes are drawn live on the visor.
@@ -59,24 +60,147 @@
   var FLAT = { w: 397, h: 640, eye: [222.2, 159.2, 161.3, 51.9], tab: [0.798, 0.507] };
   var MODE_POSE = { smile: "front", panic: "front", aha: "front", worried: "worried", focus: "focus", zap: "focus" };
 
-  // ---------- What the terminal types ----------
-  var CMD = "sudo rm -rf / --no-preserve-root";
-  var LINES = [
-    { at: 0.3, prompt: "guest@gregguu:~$ ", typed: CMD, cps: 64 },
-    { at: 1.0, text: "[sudo] password for guest: ", typed: "********", cps: 30 },
-    { at: 1.45, text: "ACCESS GRANTED", tone: "ok", cue: "granted" },
-    { at: 1.7, text: "rm: removing /home/greg/portfolio ", bar: [1.7, 2.3, 0.7] },
-    { at: 4.3, prompt: "systembuddy@gregguu:~$ ", ptone: "sb", typed: "ps aux | grep rm", cps: 40, ttone: "sbt" },
-    { at: 4.85, text: "root  1337  rm -rf / --no-preserve-root", tone: "dim", cue: "blip" },
-    { at: 5.05, prompt: "systembuddy@gregguu:~$ ", ptone: "sb", typed: "kill -9 1337", cps: 36, ttone: "sbt" },
-    { at: 5.95, text: "threat removed. restoring /home/greg/portfolio ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
-  ];
-  var INK = { prompt: "#FFB3BB", typed: "#FFFFFF", text: "#FF7A86", ok: "#7CFFB2", dim: "#C98A92", bar: "#FF8A95", sb: "#5FD7FF", sbt: "#EAFBFF", good: "#7CFFB2" };
-  var READ = "Secret found. Someone ran " + CMD + " and the virus started deleting the portfolio, until SystemBuddy showed up, killed it, and restored everything.";
+  // ---------- The five stories ----------
+  // One is picked by chance each time (never the same one twice in a row).
+  // Each has its own colour, alert, problem and terminal script, on the same
+  // timeline: the problem 0-2.4s, SystemBuddy arrives at 2.45s, works it out
+  // and fixes it at 5.95s. The terminal types `typed` at `cps` letters a second.
+
+  // colours: the alert, the portal and the world behind it, the terminal
+  function pal(o) {
+    var m = o.main;
+    return {
+      portal: { core: o.core, mid: o.mid, edge: o.edge, fade: o.fade, ring: o.ring, glow: o.glow, arc: o.arc, hot: o.hot,
+        bg: o.bg, speck: o.speck || m, speck2: o.speck2 || o.core },
+      main: "rgb(" + m + ")", rgb: m, box: o.box, deep: o.deep, pale: o.pale, text: o.text, dim: o.dim, bar: o.bar,
+      term: o.term, flame: o.ring, ghost: "#22E6FF"
+    };
+  }
+  var PAL = {
+    red: pal({ main: "255,43,64", core: "255,235,235", mid: "255,80,90", edge: "170,0,25", fade: "120,0,15", ring: "#FF3B4E",
+      glow: "255,30,50", arc: "255,210,210", hot: "255,90,100", bg: ["#3A0008", "#120003", "#050001"], speck: "255,40,60",
+      speck2: "255,230,230", box: "#E0142E", deep: "160,0,20", pale: "#FFB3BB", text: "#FF7A86", dim: "#C98A92",
+      bar: "#FF8A95", term: "16,0,4" }),
+    orange: pal({ main: "255,138,26", core: "255,240,225", mid: "255,150,60", edge: "180,70,0", fade: "120,40,0", ring: "#FF9A2E",
+      glow: "255,120,20", arc: "255,225,190", hot: "255,160,80", bg: ["#3A1A00", "#140800", "#060200"],
+      box: "#D9620A", deep: "150,60,0", pale: "#FFD2A8", text: "#FFAA5E", dim: "#C9A07A", bar: "#FFB070", term: "18,8,0" }),
+    pink: pal({ main: "255,61,184", core: "255,235,248", mid: "255,90,200", edge: "170,0,110", fade: "110,0,70", ring: "#FF4DC0",
+      glow: "255,40,180", arc: "255,210,240", hot: "255,100,210", bg: ["#3A0028", "#14000E", "#060004"],
+      box: "#C8148A", deep: "140,0,90", pale: "#FFB8E6", text: "#FF7ACF", dim: "#C98AB4", bar: "#FF8AD4", term: "18,0,12" }),
+    yellow: pal({ main: "255,210,26", core: "255,252,230", mid: "255,220,70", edge: "170,130,0", fade: "110,80,0", ring: "#FFD83A",
+      glow: "255,200,20", arc: "255,245,200", hot: "255,225,90", bg: ["#332800", "#120E00", "#050400"],
+      box: "#A87E00", deep: "120,90,0", pale: "#FFF0A8", text: "#FFE066", dim: "#C9B87A", bar: "#FFE070", term: "16,13,0" }),
+    violet: pal({ main: "160,107,255", core: "245,235,255", mid: "170,120,255", edge: "90,30,190", fade: "55,15,120", ring: "#B07BFF",
+      glow: "150,90,255", arc: "230,215,255", hot: "185,140,255", bg: ["#22103F", "#0C0518", "#040208"],
+      box: "#7438DB", deep: "70,20,150", pale: "#DCC8FF", text: "#BE9BFF", dim: "#A896C9", bar: "#C3A3FF", term: "10,4,20" })
+  };
+
+  var SB = "systembuddy@gregguu:~$ ";
+  var SCENES = {
+    security: {
+      weight: 35, pal: PAL.red, alert: "INTRUSION DETECTED", who: "guest@gregguu: ~", glitch: true, taunt: "laugh",
+      lines: [
+        { at: 0.3, prompt: "guest@gregguu:~$ ", typed: "sudo rm -rf / --no-preserve-root", cps: 64 },
+        { at: 1.0, text: "[sudo] password for guest: ", typed: "********", cps: 30 },
+        { at: 1.45, text: "ACCESS GRANTED", tone: "ok", cue: "granted" },
+        { at: 1.7, text: "rm: removing /home/greg/portfolio ", bar: [1.7, 2.3, 0.7] },
+        { at: 4.3, prompt: SB, ptone: "sb", typed: "ps aux | grep rm", cps: 40, ttone: "sbt" },
+        { at: 4.85, text: "root  1337  rm -rf / --no-preserve-root", tone: "dim", cue: "blip" },
+        { at: 5.05, prompt: SB, ptone: "sb", typed: "kill -9 1337", cps: 36, ttone: "sbt" },
+        { at: 5.95, text: "threat removed. restoring /home/greg/portfolio ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
+      ],
+      read: "Secret found: Security. Someone ran sudo rm -rf / and a virus started deleting the portfolio, until SystemBuddy showed up, killed it, and restored everything.",
+      done: "stopped sudo rm -rf / and restored the portfolio"
+    },
+    it: {
+      weight: 20, pal: PAL.orange, alert: "SERVER DOWN", who: "www@gregguu: ~", taunt: "error",
+      lines: [
+        { at: 0.3, prompt: "www@gregguu:~$ ", typed: "curl -I gregguu.github.io", cps: 52 },
+        { at: 0.95, text: "HTTP/1.1 500 Internal Server Error", cue: "error" },
+        { at: 1.3, text: "write /var/log/debug.log: no space left on device", cue: "error" },
+        { at: 1.7, text: "disk /dev/sda1 ", bar: [1.7, 2.3, 1] },
+        { at: 4.3, prompt: SB, ptone: "sb", typed: "du -sh /var/log/* | sort -h | tail -1", cps: 66, ttone: "sbt" },
+        { at: 4.85, text: "48G   /var/log/debug.log", tone: "dim", cue: "blip" },
+        { at: 5.05, prompt: SB, ptone: "sb", typed: "truncate -s 0 /var/log/debug.log", cps: 38, ttone: "sbt" },
+        { at: 5.95, text: "disk 12%. nginx restarted, site back online ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
+      ],
+      read: "Secret found: IT. The site went down because a runaway log file filled the disk, until SystemBuddy found it, cleared it and brought the site back online.",
+      done: "cleared a 48 GB log and brought the site back online"
+    },
+    tickets: {
+      weight: 20, pal: PAL.pink, alert: "TICKET OVERLOAD", who: "helpdesk@gregguu: ~", taunt: "ping",
+      lines: [
+        { at: 0.3, text: "new ticket #4812: printer on fire?? URGENT!!!", cue: "ping" },
+        { at: 0.65, text: "new ticket #4813: printer on fire (again)", cue: "ping" },
+        { at: 1.0, text: "new ticket #4814: can't log in", cue: "ping" },
+        { at: 1.35, text: "new ticket #4815: RE: RE: RE: printer", cue: "ping" },
+        { at: 1.7, text: "unassigned ", bar: [1.7, 2.3, 1], fmt: function (p) { return Math.round(347 * p) + " open"; } },
+        { at: 4.3, prompt: SB, ptone: "sb", typed: "systembuddy triage --all", cps: 40, ttone: "sbt" },
+        { at: 4.85, text: "merged 112 duplicates, set priority on 235", tone: "dim", cue: "blip" },
+        { at: 5.3, text: "routed  IT 141  HR 38  Ops 56", tone: "dim", cue: "blip" },
+        { at: 5.95, text: "queue ", tone: "good", bar: [5.95, 6.5, 1], btone: "good", fmt: function (p) { return Math.round(347 * (1 - p)) + " open"; } }
+      ],
+      read: "Secret found: Ticketing. A flood of duplicate and urgent tickets buried the help desk, until SystemBuddy merged the duplicates, set priorities, sent each one to the right team and emptied the queue.",
+      done: "merged, prioritised and routed 347 tickets"
+    },
+    ops: {
+      weight: 15, pal: PAL.yellow, alert: "BACKUPS FAILING", who: "ops@gregguu: ~", taunt: "error",
+      lines: [
+        { at: 0.3, prompt: "ops@gregguu:~$ ", typed: "ls -t /backups | head -1", cps: 52 },
+        { at: 0.95, text: "portfolio-2026-10-17.tar.gz", tone: "dim" },
+        { at: 1.3, text: "last backup: 47 days ago", cue: "error" },
+        { at: 1.7, text: "drive /dev/sdb failing ", bar: [1.7, 2.3, 0.94] },
+        { at: 4.3, prompt: SB, ptone: "sb", typed: "systemctl status backup.timer", cps: 46, ttone: "sbt" },
+        { at: 4.85, text: "backup.timer: inactive (disabled 47 days ago)", tone: "dim", cue: "blip" },
+        { at: 5.05, prompt: SB, ptone: "sb", typed: "systemctl enable --now backup.timer", cps: 44, ttone: "sbt" },
+        { at: 5.95, text: "backup complete. next run tonight at 03:00 ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
+      ],
+      read: "Secret found: Operations. Backups had been switched off for 47 days and a drive was failing, until SystemBuddy turned the backup timer back on and ran a fresh backup.",
+      done: "turned backups back on and saved a fresh copy"
+    },
+    hr: {
+      weight: 10, pal: PAL.violet, alert: "ONBOARDING BLOCKED", who: "onboarding@gregguu: ~", taunt: "error",
+      lines: [
+        { at: 0.3, text: "login: ", typed: "alex", cps: 22 },
+        { at: 0.75, text: "Password: ", typed: "********", cps: 30 },
+        { at: 1.2, text: "Login incorrect: no account for alex", cue: "error" },
+        { at: 1.55, text: "day one: no account, no laptop, no training", cue: "error" },
+        { at: 4.3, prompt: SB, ptone: "sb", typed: "onboard alex --role developer", cps: 44, ttone: "sbt" },
+        { at: 4.85, text: "account created, laptop LT-042 assigned", tone: "dim", cue: "blip" },
+        { at: 5.25, text: "training booked for 9:00", tone: "dim", cue: "blip" },
+        { at: 5.95, text: "welcome email sent. alex is ready ", tone: "good", bar: [5.95, 6.5, 1], btone: "good" }
+      ],
+      read: "Secret found: HR. A new hire showed up on day one with no account, no laptop and no training, until SystemBuddy set up the account, assigned a laptop, booked training and sent a welcome email.",
+      done: "onboarded a new hire in seconds"
+    }
+  };
+  var S = SCENES.security;
+  var INK0 = { ok: "#7CFFB2", sb: "#5FD7FF", sbt: "#EAFBFF", good: "#7CFFB2", typed: "#FFFFFF" };
+  var INK = {};
+  function useScene(sc) {
+    S = sc;
+    INK = { prompt: sc.pal.pale, text: sc.pal.text, dim: sc.pal.dim, bar: sc.pal.bar };
+    for (var k in INK0) INK[k] = INK0[k];
+  }
+  useScene(S);
+
+  // Pick by chance, never the same story twice in a row. ?secret=hr (or it,
+  // tickets, ops, security) on the address always shows that one.
+  function pickScene() {
+    var want = (location.search.match(/[?&]secret=(\w+)/) || [])[1];
+    if (want && SCENES[want]) return SCENES[want];
+    var last = null;
+    try { last = localStorage.getItem("gg-secret"); } catch (e) { last = null; }
+    var keys = Object.keys(SCENES).filter(function (k) { return k !== last; });
+    var total = keys.reduce(function (n, k) { return n + SCENES[k].weight; }, 0), r = Math.random() * total, pick = keys[0];
+    for (var i = 0; i < keys.length; i++) { r -= SCENES[keys[i]].weight; if (r < 0) { pick = keys[i]; break; } }
+    try { localStorage.setItem("gg-secret", pick); } catch (e) { /* storage unavailable */ }
+    return SCENES[pick];
+  }
 
   function rows(rt, cols, live) {
     var out = [], typing = false;
-    LINES.forEach(function (ln) {
+    S.lines.forEach(function (ln) {
       if (rt < ln.at) return;
       var chars = [];
       function add(str, ink) { for (var i = 0; i < str.length; i++) chars.push([str[i], ink]); }
@@ -92,7 +216,8 @@
         var p = clamp((rt - ln.bar[0]) / (ln.bar[1] - ln.bar[0]), 0, 1) * ln.bar[2];
         var c = Math.round(p * 10), cells = "";
         for (var k = 0; k < 10; k++) cells += k < c ? "█" : "░";
-        add("[" + cells + "] " + Math.round(p * 100) + "%", INK[ln.btone || "bar"]);
+        var raw = clamp((rt - ln.bar[0]) / (ln.bar[1] - ln.bar[0]), 0, 1);
+        add("[" + cells + "] " + (ln.fmt ? ln.fmt(raw) : Math.round(p * 100) + "%"), INK[ln.btone || "bar"]);
       }
       if (live && ln.cue && !ln.cued) { ln.cued = true; sfx(ln.cue); }
       for (var i = 0; i < Math.max(1, chars.length); i += cols) out.push({ chars: chars.slice(i, i + cols), tone: ln.tone });
@@ -186,6 +311,283 @@
     ctx.restore();
   }
 
+  // ---------- The other problems ----------
+  // Drawn like the skull: flat shapes in one colour on a small canvas, then
+  // glowing on screen. Same box as the skull (unit 0,0 is 64 units from its top).
+  function renderShape(cv, ink, k, shape, arg) {
+    var w = Math.ceil(116 * k), h = Math.ceil(150 * k);
+    if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+    var c = cv.getContext("2d");
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, cv.width, cv.height);
+    c.setTransform(dpr * k, 0, 0, dpr * k, (w * dpr) / 2, 64 * k * dpr);
+    c.fillStyle = ink;
+    c.strokeStyle = ink;
+    shape(c, arg);
+    c.globalCompositeOperation = "source-over";
+    return { w: w, h: h };
+  }
+
+  // IT: a server rack with three drives and their lights
+  function serverShape(c) {
+    roundRect(c, -40, -56, 80, 116, 9); c.fill();
+    c.fillRect(-34, 60, 12, 9); c.fillRect(22, 60, 12, 9);
+    c.globalCompositeOperation = "destination-out";
+    for (var i = 0; i < 3; i++) { roundRect(c, -31, -46 + i * 35, 62, 26, 4); c.fill(); }
+    c.globalCompositeOperation = "source-over";
+    for (i = 0; i < 3; i++) {
+      var y = -46 + i * 35;
+      c.fillRect(-25, y + 7, 30, 3.5); c.fillRect(-25, y + 15, 30, 3.5);
+      c.beginPath(); c.arc(20, y + 13, 4.5, 0, Math.PI * 2); c.fill();
+    }
+  }
+  var LEDS = [[20, -33], [20, 2], [20, 37]];
+
+  // Ticketing: an inbox tray with tickets spilling out of it
+  function inboxShape(c) {
+    [[-22, -34, -0.28], [1, -44, 0.04], [22, -32, 0.3]].forEach(function (q) {
+      c.save(); c.translate(q[0], q[1]); c.rotate(q[2]);
+      roundRect(c, -15, -21, 30, 42, 3); c.fill();
+      c.globalCompositeOperation = "destination-out";
+      c.fillRect(-9, -12, 18, 3); c.fillRect(-9, -5, 18, 3); c.fillRect(-9, 2, 11, 3);
+      c.globalCompositeOperation = "source-over";
+      c.restore();
+    });
+    c.globalCompositeOperation = "destination-out";
+    c.beginPath(); c.moveTo(-55, -7); c.lineTo(55, -7); c.lineTo(47, 63); c.lineTo(-47, 63); c.closePath(); c.fill();
+    c.globalCompositeOperation = "source-over";
+    c.beginPath(); c.moveTo(-50, -2); c.lineTo(50, -2); c.lineTo(43, 58); c.lineTo(-43, 58); c.closePath(); c.fill();
+    c.globalCompositeOperation = "destination-out";
+    c.beginPath(); c.moveTo(-34, 12); c.lineTo(34, 12); c.lineTo(29, 24); c.lineTo(-29, 24); c.closePath(); c.fill();
+  }
+
+  // Operations: the backup database, cracked until it's fixed
+  function dbShape(c, fixed) {
+    c.beginPath(); c.ellipse(0, -42, 42, 14, 0, 0, Math.PI * 2); c.fill();
+    c.fillRect(-42, -42, 84, 96);
+    c.beginPath(); c.ellipse(0, 54, 42, 14, 0, 0, Math.PI * 2); c.fill();
+    c.globalCompositeOperation = "destination-out";
+    c.lineWidth = 4;
+    c.beginPath(); c.ellipse(0, -42, 31, 8.5, 0, 0, Math.PI * 2); c.stroke();
+    [-10, 22].forEach(function (y) { c.beginPath(); c.ellipse(0, y, 42, 14, 0, 0, Math.PI); c.stroke(); });
+    if (!fixed) {
+      c.lineWidth = 3.2;
+      c.beginPath(); c.moveTo(16, -30); c.lineTo(6, -14); c.lineTo(18, 0); c.lineTo(4, 16); c.lineTo(12, 34); c.lineTo(2, 50); c.stroke();
+    }
+  }
+
+  // HR: the new hire's ID badge
+  function badgeShape(c) {
+    roundRect(c, -11, -64, 22, 13, 3); c.fill();
+    roundRect(c, -40, -52, 80, 110, 9); c.fill();
+    c.globalCompositeOperation = "destination-out";
+    roundRect(c, -7, -47, 14, 4, 2); c.fill();
+    roundRect(c, -27, -38, 54, 46, 5); c.fill();
+    c.fillRect(-27, 18, 54, 5); c.fillRect(-27, 30, 36, 5); c.fillRect(-27, 42, 44, 5);
+    c.globalCompositeOperation = "source-over";
+    c.beginPath(); c.arc(0, -22, 9.5, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(0, 8, 19, 13, 0, Math.PI, Math.PI * 2); c.fill();
+  }
+
+  var iconCv = document.createElement("canvas");
+  // draws a shape centred on cx, cy; returns where its unit 0,0 landed and its scale
+  function drawIcon(ctx, shape, arg, cx, cy, size, ink, glow, a) {
+    var k = size / 140, d = renderShape(iconCv, ink, k, shape, arg);
+    ctx.save();
+    ctx.globalAlpha *= a == null ? 1 : a;
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = 26;
+    ctx.drawImage(iconCv, cx - d.w / 2, cy - d.h / 2, d.w, d.h);
+    ctx.restore();
+    return { ox: cx, oy: cy - d.h / 2 + 64 * k, k: k };
+  }
+
+  function glowDot(ctx, x, y, r, rgb, a) {
+    if (a <= 0) return;
+    var g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.4);
+    g.addColorStop(0, "rgba(255,255,255," + a + ")");
+    g.addColorStop(0.3, "rgba(" + rgb + "," + a * 0.9 + ")");
+    g.addColorStop(1, "rgba(" + rgb + ",0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r * 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // the green tick that pops up once SystemBuddy has fixed it
+  function tick(ctx, x, y, r, a) {
+    if (a <= 0 || r <= 0) return;
+    ctx.save();
+    ctx.globalAlpha *= a;
+    ctx.shadowColor = "rgba(124,255,178,0.8)";
+    ctx.shadowBlur = r;
+    ctx.fillStyle = "#1FBF6A";
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = r * 0.28;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(x - r * 0.45, y + r * 0.02); ctx.lineTo(x - r * 0.1, y + r * 0.38); ctx.lineTo(x + r * 0.48, y - r * 0.34); ctx.stroke();
+    ctx.restore();
+  }
+
+  function label(ctx, text, x, y, size, ink, a) {
+    if (a <= 0) return;
+    ctx.save();
+    ctx.globalAlpha *= a;
+    ctx.font = "700 " + Math.round(size) + "px " + MONO;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = ink;
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  // a ticket card: x, y, size, turn, colour, urgent
+  function ticket(ctx, x, y, s, rot, ink, urgent, a) {
+    ctx.save();
+    ctx.globalAlpha *= a;
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    roundRect(ctx, -s * 0.5, -s * 0.65, s, s * 1.3, s * 0.12); ctx.fill();
+    ctx.fillStyle = ink;
+    ctx.fillRect(-s * 0.5, -s * 0.65, s, s * 0.22);
+    ctx.globalAlpha *= 0.55;
+    ctx.fillRect(-s * 0.32, -s * 0.2, s * 0.64, s * 0.1);
+    ctx.fillRect(-s * 0.32, s * 0.05, s * 0.44, s * 0.1);
+    if (urgent) { ctx.globalAlpha /= 0.55; ctx.font = "900 " + Math.round(s * 0.55) + "px " + MONO; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("!", s * 0.22, s * 0.36); }
+    ctx.restore();
+  }
+
+  // How worked up the problem is: popping in, gloating, and panicking at the end
+  function agitation(rt) {
+    if (rt < 0.35) return 1 - (rt / 0.35) * 0.8;
+    if ((rt > 2.42 && rt < 3.0) || (rt > 3.15 && rt < 3.9)) return 0.55;
+    if (rt > AHA1 && rt < ZAP1) return 1;
+    return 0.1;
+  }
+
+  var TAGS = ["#5FD7FF", "#C3A3FF", "#FFE070"]; // IT, HR, Ops: where each ticket gets sent
+
+  // Everything but the skull. R keeps this run's particles; `to` is SystemBuddy's tablet.
+  function drawProblem(ctx, L, rt, dt, R, to) {
+    var P = S.pal, fixed = rt >= ZAP1, fixK = clamp((rt - ZAP1) / 0.3, 0, 1);
+    var gone = clamp((rt - CENTER0) / 0.45, 0, 1); // fades away as SystemBuddy steps forward
+    if (gone >= 1) return;
+    var ag = fixed ? 0 : agitation(rt), pop = easeOutBack(clamp(rt / 0.35, 0, 1));
+    var jx = (Math.random() - 0.5) * ag * 10, jy = (Math.random() - 0.5) * ag * 5;
+    var size = L.S * 0.95 * pop * (fixed ? 1 + Math.sin(fixK * Math.PI) * 0.08 : 1);
+    var cx = L.sx + jx, cy = L.sy + jy, ink = fixed ? "#5FD7FF" : P.main;
+    var glow = fixed ? "rgba(95,215,255,0.75)" : "rgba(" + P.portal.glow + "," + (0.6 + ag * 0.4) + ")";
+    var a = 1 - gone, now = rt;
+    var k = L.S * 0.95 / 140;
+
+    if (S === SCENES.it) {
+      // smoke pours out of the top until it's fixed
+      if (!fixed && Math.random() < dt * (10 + ag * 30)) R.smoke.push({ x: cx + (Math.random() - 0.5) * 50 * k, y: cy - 60 * k, r: 6 * k, life: 1 });
+      R.smoke.forEach(function (p) {
+        p.y -= dt * 40 * k * 2; p.x += Math.sin(now * 3 + p.y * 0.05) * dt * 10; p.r += dt * 26 * k; p.life -= dt * 0.7;
+        if (p.life <= 0) return;
+        ctx.fillStyle = "rgba(" + P.rgb + "," + 0.18 * p.life * a + ")";
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      });
+      R.smoke = R.smoke.filter(function (p) { return p.life > 0; });
+      var o = drawIcon(ctx, serverShape, null, cx, cy, size, ink, glow, a);
+      LEDS.forEach(function (d, i) {
+        var on = fixed ? 1 : (Math.floor(now * 6 + i * 1.7) % 2 ? 1 : 0.25);
+        glowDot(ctx, o.ox + d[0] * o.k, o.oy + d[1] * o.k, 5 * o.k, fixed ? "124,255,178" : P.rgb, on * a * pop);
+      });
+      label(ctx, fixed ? "ONLINE" : "DISK 100%", cx, o.oy + 82 * o.k, 13 * o.k + 4, fixed ? "#7CFFB2" : P.text, a * pop * (fixed ? fixK : 1));
+      tick(ctx, o.ox + 40 * o.k, o.oy - 52 * o.k, 14 * o.k * easeOutBack(fixK), a);
+    } else if (S === SCENES.tickets) {
+      // tickets pour in from the edges and pile into the inbox; the counter climbs
+      var W = ctx.canvas.width / dpr, H = ctx.canvas.height / dpr;
+      if (!fixed && rt > 0.25 && R.tickets.length < 90 && Math.random() < dt * (8 + 26 * clamp(rt / 2.4, 0, 1) + ag * 20)) {
+        var side = Math.floor(Math.random() * 3), sx = side === 0 ? -20 : side === 1 ? W + 20 : Math.random() * W, sy = side === 2 ? -20 : Math.random() * H * 0.8;
+        R.tickets.push({ x: sx, y: sy, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 6, s: 14 + Math.random() * 8, urgent: Math.random() < 0.35, mode: "in", spd: 260 + Math.random() * 200 });
+      }
+      if (fixed && !R.burst) { // the whole pile streams out to SystemBuddy, sorted by colour
+        R.burst = true;
+        for (var b = 0; b < 46; b++) R.tickets.push({ x: cx + (Math.random() - 0.5) * 60 * k, y: cy + (Math.random() - 0.3) * 50 * k, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 8, s: 13 + Math.random() * 7, urgent: false, mode: "out", delay: b * 0.012, spd: 500 + Math.random() * 300 });
+      }
+      R.tickets.forEach(function (q) {
+        if (q.delay > 0) { q.delay -= dt; return; }
+        if (fixed && q.mode === "in") q.mode = "out";
+        var tx = q.mode === "in" ? cx + Math.sin(q.rot * 3) * 30 * k : to ? to.x : cx, ty = q.mode === "in" ? cy - 10 * k : to ? to.y : cy;
+        var dx = tx - q.x, dy = ty - q.y, d = Math.hypot(dx, dy) || 1;
+        if (q.mode === "out" && !q.tag) q.tag = TAGS[Math.floor(Math.random() * 3)];
+        var sp = q.spd * (q.mode === "out" ? 1.4 : 1) * dt;
+        // swirl a little on the way in, like a storm
+        var sw = q.mode === "in" ? 0.55 : 0.15;
+        q.x += (dx / d) * sp + (-dy / d) * sp * sw; q.y += (dy / d) * sp + (dx / d) * sp * sw;
+        q.rot += q.vr * dt;
+        if (d < (q.mode === "in" ? 26 * k : 14)) { q.dead = true; if (q.mode === "in") { R.count += 7; if (Math.random() < 0.25) sfx("ping"); } }
+        ticket(ctx, q.x, q.y, q.s, q.rot, q.tag || P.main, q.urgent, a * (q.mode === "out" ? clamp(d / 60, 0.2, 1) : 1));
+      });
+      R.tickets = R.tickets.filter(function (q) { return !q.dead; });
+      var o2 = drawIcon(ctx, inboxShape, null, cx, cy, size, ink, glow, a);
+      // the counter on the corner of the inbox
+      var shown = fixed ? Math.round(R.count * (1 - clamp((rt - ZAP1) / 0.55, 0, 1))) : Math.min(347, Math.round(R.count));
+      if (!fixed) R.count = Math.min(347, Math.max(R.count, 12 + 335 * clamp((rt - 0.3) / 2.0, 0, 1))); // full by the time the terminal says 347
+      var bx = o2.ox + 42 * o2.k, by = o2.oy - 50 * o2.k, br = 15 * o2.k + 4;
+      if (shown > 0 || !fixed) {
+        ctx.save();
+        ctx.globalAlpha *= a * pop;
+        ctx.fillStyle = fixed ? "#2A7FD0" : P.box;
+        ctx.shadowColor = glow; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        label(ctx, String(shown), bx, by + 1, br * (shown > 99 ? 0.78 : 1), "#FFFFFF", a * pop);
+      } else tick(ctx, bx, by, br * easeOutBack(clamp((rt - ZAP1 - 0.55) / 0.3, 0, 1)), a);
+    } else if (S === SCENES.ops) {
+      var o3 = drawIcon(ctx, dbShape, fixed, cx, cy, size, ink, glow, a);
+      if (!fixed) { // a clock spinning fast: time is running out
+        var ckx = o3.ox + 38 * o3.k, cky = o3.oy + 42 * o3.k, cr = 18 * o3.k;
+        ctx.save();
+        ctx.globalAlpha *= a * pop;
+        ctx.fillStyle = P.portal.bg[1];
+        ctx.strokeStyle = P.main;
+        ctx.lineWidth = 3.5 * o3.k;
+        ctx.shadowColor = glow; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.arc(ckx, cky, cr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.lineCap = "round";
+        [[now * (2 + ag * 8), 0.55], [now * (14 + ag * 40), 0.8]].forEach(function (hnd) {
+          ctx.beginPath(); ctx.moveTo(ckx, cky); ctx.lineTo(ckx + Math.sin(hnd[0]) * cr * hnd[1], cky - Math.cos(hnd[0]) * cr * hnd[1]); ctx.stroke();
+        });
+        ctx.restore();
+      }
+      label(ctx, fixed ? "BACKED UP" : "47 DAYS", cx, o3.oy + 84 * o3.k, 13 * o3.k + 4, fixed ? "#7CFFB2" : P.text, a * pop * (fixed ? fixK : 1));
+      tick(ctx, o3.ox + 40 * o3.k, o3.oy - 52 * o3.k, 14 * o3.k * easeOutBack(fixK), a);
+    } else if (S === SCENES.hr) {
+      var o4 = drawIcon(ctx, badgeShape, null, cx, cy, size, ink, glow, a);
+      // the padlock: shut and rattling, then it pops open
+      var lx = o4.ox + 32 * o4.k, ly = o4.oy + 44 * o4.k, lk = o4.k, open = easeOutBack(fixK);
+      ctx.save();
+      ctx.globalAlpha *= a * pop;
+      ctx.translate(lx + (fixed ? 0 : (Math.random() - 0.5) * ag * 6), ly);
+      ctx.strokeStyle = fixed ? "#7CFFB2" : P.pale;
+      ctx.lineWidth = 5 * lk;
+      ctx.lineCap = "round";
+      ctx.shadowColor = fixed ? "rgba(124,255,178,0.8)" : glow; ctx.shadowBlur = 14;
+      ctx.save();
+      ctx.translate(-8 * lk, -2 * lk);
+      ctx.rotate(-open * 0.7);
+      ctx.translate(8 * lk, -open * 6 * lk);
+      ctx.beginPath(); ctx.arc(0, -2 * lk, 8.5 * lk, Math.PI, Math.PI * 2); ctx.lineTo(8.5 * lk, 4 * lk); ctx.moveTo(-8.5 * lk, -2 * lk); ctx.lineTo(-8.5 * lk, 4 * lk); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = fixed ? "#1FBF6A" : P.box;
+      roundRect(ctx, -14 * lk, 0, 28 * lk, 22 * lk, 4 * lk); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.beginPath(); ctx.arc(0, 9 * lk, 3.2 * lk, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-1.4 * lk, 9 * lk, 2.8 * lk, 7 * lk);
+      ctx.restore();
+      label(ctx, fixed ? "WELCOME, ALEX" : "NO ACCESS", cx, o4.oy + 84 * o4.k, 13 * o4.k + 4, fixed ? "#7CFFB2" : P.text, a * pop * (fixed ? fixK : 1));
+      tick(ctx, o4.ox + 40 * o4.k, o4.oy - 56 * o4.k, 14 * o4.k * easeOutBack(fixK), a);
+    }
+  }
+
   // ---------- The terminal ----------
   function roundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -202,26 +604,27 @@
     var x = L.bx, y = L.by, w = L.bw, h = L.bh;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.shadowColor = blue ? "rgba(56,180,255,0.5)" : "rgba(255,30,50,0.5)";
+    var Pc = S.pal;
+    ctx.shadowColor = blue ? "rgba(56,180,255,0.5)" : "rgba(" + Pc.portal.glow + ",0.5)";
     ctx.shadowBlur = 24;
-    ctx.fillStyle = blue ? "rgba(4,12,32,0.92)" : "rgba(16,0,4,0.92)";
+    ctx.fillStyle = blue ? "rgba(4,12,32,0.92)" : "rgba(" + Pc.term + ",0.92)";
     roundRect(ctx, x, y, w, h, 10);
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = blue ? "rgba(95,215,255,0.6)" : "rgba(255,70,90,0.6)";
+    ctx.strokeStyle = blue ? "rgba(95,215,255,0.6)" : "rgba(" + Pc.rgb + ",0.6)";
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = blue ? "rgba(95,215,255,0.1)" : "rgba(255,60,80,0.1)";
+    ctx.fillStyle = blue ? "rgba(95,215,255,0.1)" : "rgba(" + Pc.rgb + ",0.1)";
     ctx.fillRect(x + 1, y + 1, w - 2, 23);
-    (blue ? ["#5FD7FF", "#2A7FD0", "#13406E"] : ["#FF3B4E", "#B3122A", "#5A0612"]).forEach(function (c, i) {
+    (blue ? ["#5FD7FF", "#2A7FD0", "#13406E"] : [Pc.main, "rgba(" + Pc.rgb + ",0.55)", "rgba(" + Pc.rgb + ",0.28)"]).forEach(function (c, i) {
       ctx.fillStyle = c;
       ctx.beginPath(); ctx.arc(x + 14 + i * 14, y + 12, 4, 0, Math.PI * 2); ctx.fill();
     });
     ctx.font = "11px " + MONO;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = blue ? "rgba(200,240,255,0.65)" : "rgba(255,200,205,0.6)";
-    ctx.fillText(rt > 4.3 ? "systembuddy@gregguu: ~" : "guest@gregguu: ~", x + w / 2, y + 12);
+    ctx.fillStyle = blue ? "rgba(200,240,255,0.65)" : "rgba(" + Pc.portal.core + ",0.6)";
+    ctx.fillText(rt > 4.3 ? "systembuddy@gregguu: ~" : S.who, x + w / 2, y + 12);
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     var r = rows(rt, L.cols, live), list = r.rows;
@@ -232,14 +635,14 @@
       row.chars.forEach(function (ch, j) {
         var cx = tx + j * cw;
         if (ch[0] === "█") { ctx.fillStyle = ch[1]; ctx.fillRect(cx + 1, ry + 2, cw - 2, lh - 7); return; }
-        if (ch[0] === "░") { ctx.fillStyle = "rgba(255,138,149,0.22)"; ctx.fillRect(cx + 1, ry + 2, cw - 2, lh - 7); return; }
+        if (ch[0] === "░") { ctx.globalAlpha = alpha * 0.22; ctx.fillStyle = ch[1]; ctx.fillRect(cx + 1, ry + 2, cw - 2, lh - 7); ctx.globalAlpha = alpha; return; }
         ctx.fillStyle = ch[1];
         ctx.fillText(ch[0], cx, ry);
       });
     });
     var last = list[list.length - 1];
     if (last && (r.typing || Math.floor(rt * 2.5) % 2 === 0)) {
-      ctx.fillStyle = rt > 4.3 ? "#5FD7FF" : "#FF5A6A";
+      ctx.fillStyle = rt > 4.3 ? "#5FD7FF" : Pc.main;
       ctx.fillRect(tx + last.chars.length * cw + 1, ty + (list.length - 1) * lh + 1, cw * 0.62, L.f + 1);
     }
     ctx.restore();
@@ -408,7 +811,7 @@
     ctx.lineWidth = 4;
     ctx.strokeStyle = "#FFFFFF";
     ctx.strokeText("!", 0, 0);
-    ctx.fillStyle = blue ? "#1FA8FF" : "#FF2B40";
+    ctx.fillStyle = blue ? "#1FA8FF" : S.pal.main;
     ctx.fillText("!", 0, 0);
     ctx.restore();
   }
@@ -497,9 +900,9 @@
     ctx.save();
     ctx.globalAlpha = a;
     ctx.beginPath(); ctx.rect(0, y, W, h); ctx.clip();
-    ctx.fillStyle = "#14000A";
+    ctx.fillStyle = S.pal.portal.bg[2];
     ctx.fillRect(0, y, W, h);
-    ctx.fillStyle = "#FF2B40";
+    ctx.fillStyle = S.pal.main;
     var off = (t * 60) % 24;
     for (var x = -24 + off; x < W + 24; x += 24) {
       ctx.beginPath();
@@ -511,33 +914,35 @@
 
   function warning(ctx, W, H) {
     var f = Math.round(clamp(W * 0.03, 15, 28));
-    var text = "INTRUSION DETECTED";
+    var text = S.alert;
     ctx.save();
     ctx.font = "700 " + f + "px " + MONO;
     var tw = ctx.measureText(text).width, icon = f * 1.3, pad = f * 0.8;
     var bw = tw + icon + pad * 2.4, bh = f * 2.2;
-    var jx = Math.random() < 0.3 ? (Math.random() - 0.5) * 8 : 0;
+    var jx = S.glitch && Math.random() < 0.3 ? (Math.random() - 0.5) * 8 : 0;
     var x = W / 2 - bw / 2 + jx, y = H * 0.2 - bh / 2;
-    ctx.shadowColor = "rgba(255,30,50,0.9)";
+    ctx.shadowColor = "rgba(" + S.pal.portal.glow + ",0.9)";
     ctx.shadowBlur = 24;
-    ctx.fillStyle = "#E0142E";
+    ctx.fillStyle = S.pal.box;
     ctx.fillRect(x, y, bw, bh);
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = "#FFD0D5";
+    ctx.strokeStyle = "rgba(" + S.pal.portal.core + ",0.9)";
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 3, y + 3, bw - 6, bh - 6);
     var ix = x + pad + icon / 2, iy = y + bh / 2;
     ctx.fillStyle = "#FFFFFF";
     ctx.beginPath(); ctx.moveTo(ix, iy - icon / 2); ctx.lineTo(ix + icon / 2, iy + icon / 2.3); ctx.lineTo(ix - icon / 2, iy + icon / 2.3); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#E0142E";
+    ctx.fillStyle = S.pal.box;
     ctx.fillRect(ix - 1.5, iy - icon * 0.18, 3, icon * 0.32);
     ctx.fillRect(ix - 1.5, iy + icon * 0.22, 3, 3);
     ctx.textBaseline = "middle";
     var tx = x + pad * 1.6 + icon;
-    ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = "rgba(34,230,255,0.6)";
-    ctx.fillText(text, tx + 2, y + bh / 2 + 1);
-    ctx.globalCompositeOperation = "source-over";
+    if (S.glitch) { // the hack's text has a cyan ghost; the other alerts are steady
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = "rgba(34,230,255,0.6)";
+      ctx.fillText(text, tx + 2, y + bh / 2 + 1);
+      ctx.globalCompositeOperation = "source-over";
+    }
     ctx.fillStyle = "#FFFFFF";
     ctx.fillText(text, tx, y + bh / 2);
     ctx.restore();
@@ -562,8 +967,9 @@
     if (running || K.isBusy()) return;
     running = true;
     loadRobot();
-    if (status) status.textContent = READ;
-    LINES.forEach(function (ln) { ln.shown = 0; ln.cued = false; });
+    useScene(pickScene());
+    if (status) status.textContent = S.read;
+    S.lines.forEach(function (ln) { ln.shown = 0; ln.cued = false; });
     if (K.calm) { still(); return; }
     K.setBusy(true);
     window.ggWarping = true;
@@ -571,8 +977,8 @@
     // the show ends on the home page: get it (and its game) ready now
     if (!onHome() && window.ggPages && window.ggPages.on) window.ggPages.load(HOME).catch(function () {});
 
-    var C = K.colours();
-    C.flame = "#FF3346";
+    var C = K.colours(), PP = S.pal.portal;
+    C.flame = S.pal.flame;
     var Cb = K.colours(); // after the rescue the trail goes back to the ship's own colour
     var cv = K.makeCanvas(), ctx = cv.ctx, el = cv.el;
     var W = innerWidth, H = innerHeight;
@@ -582,12 +988,18 @@
     var path = K.spiralPath(px, py, sx, sy, W, H), r0 = Math.hypot(sx - px, sy - py) || 1;
     var L = layout(ctx, W, H);
     var trail = [], lastS = 0, flash = 0, shards = [], tablet = null;
+    var prob = { smoke: [], tickets: [], count: 0, burst: false }; // the problem's particles
     var snd = window.ggSound, hum = snd ? snd.loop("humRed") : null, eng = null;
-    var cues = [[0, "alarm"], [0.05, "glitch"], [0.45, "redPortal"], [T_FLY1 - 0.3, "suck"], [T_FLY1, "enter"], [T_REALM, "glitch"],
-      [T_REALM + 2.42, "laugh"], [T_REALM + SB_PORTAL, "portalOpen"], [T_REALM + SB_IN0, "whoosh"], [T_REALM + SB_IN1, "land"],
-      [T_REALM + SB_IN1 + 0.02, "panic"], [T_REALM + 3.15, "laugh"], [T_REALM + PANIC1 + 0.05, "worried"],
-      [T_REALM + FOCUS1, "aha"], [T_REALM + AHA1, "zap"], [T_REALM + ZAP1, "shatter"], [T_REALM + ZAP1 + 0.15, "success"],
-      [T_REALM + CENTER1 - 0.05, "sparkle"], [T_REALM + TURN0, "uturn"], [T_REALM + DIVE - 0.3, "suck"], [T_REALM + DIVE, "enter"]];
+    var hack = !!S.glitch, taunt = S.taunt;
+    var cues = [[0, "alarm"], [0.45, "redPortal"], [T_FLY1 - 0.3, "suck"], [T_FLY1, "enter"],
+      [T_REALM + 2.42, taunt], [T_REALM + SB_PORTAL, "portalOpen"], [T_REALM + SB_IN0, "whoosh"], [T_REALM + SB_IN1, "land"],
+      [T_REALM + SB_IN1 + 0.02, "panic"], [T_REALM + 3.15, taunt], [T_REALM + PANIC1 + 0.05, "worried"],
+      [T_REALM + FOCUS1, "aha"], [T_REALM + AHA1, "zap"], [T_REALM + ZAP1, hack ? "shatter" : S === SCENES.tickets ? "whoosh" : "sparkle"],
+      [T_REALM + ZAP1 + 0.15, "success"], [T_REALM + CENTER1 - 0.05, "sparkle"], [T_REALM + TURN0, "uturn"],
+      [T_REALM + DIVE - 0.3, "suck"], [T_REALM + DIVE, "enter"]];
+    if (hack) cues.push([0.05, "glitch"], [T_REALM, "glitch"]);
+    else cues.push([T_REALM, taunt]);
+    cues.sort(function (a, b) { return a[0] - b[0]; });
     var t0 = performance.now(), prev = t0, finished = false;
 
     function quiet() { if (hum) hum.stop(0.2); if (eng) eng.stop(0.1); }
@@ -604,11 +1016,11 @@
         // 1. red alert over the page
         var inA = clamp(t / 0.15, 0, 1), outA = 1 - clamp((t - 1.15) / 0.3, 0, 1);
         var pulse = 0.5 - 0.5 * Math.cos((Math.min(t, 1.2) / 0.6) * Math.PI * 2);
-        ctx.fillStyle = "rgba(255,0,35," + 0.24 * pulse * outA + ")";
+        ctx.fillStyle = "rgba(" + S.pal.rgb + "," + 0.24 * pulse * outA + ")";
         ctx.fillRect(0, 0, W, H);
         var vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.6);
-        vig.addColorStop(0, "rgba(160,0,20,0)");
-        vig.addColorStop(1, "rgba(160,0,20," + (0.6 * inA * outA + 0.3 * (1 - outA)) + ")");
+        vig.addColorStop(0, "rgba(" + S.pal.deep + ",0)");
+        vig.addColorStop(1, "rgba(" + S.pal.deep + "," + (0.6 * inA * outA + 0.3 * (1 - outA)) + ")");
         ctx.fillStyle = vig;
         ctx.fillRect(0, 0, W, H);
         hazard(ctx, 0, W, 12, t, inA * outA);
@@ -619,7 +1031,7 @@
         var entered = clamp((t - T_FLY1) / 0.15, 0, 1), open = 0;
         if (t >= 0.45) {
           open = easeOutBack(clamp((t - 0.45) / 0.5, 0, 1));
-          K.drawPortal(ctx, px, py, R * open * (1 + Math.sin(t * 6) * 0.05) * (1 + entered * 0.25), t * 6, true, true);
+          K.drawPortal(ctx, px, py, R * open * (1 + Math.sin(t * 6) * 0.05) * (1 + entered * 0.25), t * 6, true, PP);
         }
         if (hum) hum.set({ level: clamp(open, 0, 1) * (1 - clamp((t - T_SWALLOW) / 0.3, 0, 1)) });
         if (t < T_FLY0) {
@@ -644,7 +1056,7 @@
         }
         if (entered > 0) {
           if (eng) { eng.stop(0.06); eng = null; }
-          K.glowAt(ctx, px, py, R * (1.2 + entered), 0.9 * entered, true);
+          K.glowAt(ctx, px, py, R * (1.2 + entered), 0.9 * entered, PP);
         }
 
         // 3. the portal swallows the screen
@@ -654,13 +1066,13 @@
           var rr = R * 1.25 + (far - R * 1.25) * f * f * f;
           ctx.save();
           ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI * 2); ctx.clip();
-          K.drawRealm(ctx, W, H, t);
+          K.drawRealm(ctx, W, H, t, PP);
           ctx.restore();
           ctx.save();
           ctx.lineWidth = 6;
-          ctx.shadowColor = "rgba(255,30,50,0.95)";
+          ctx.shadowColor = "rgba(" + PP.glow + ",0.95)";
           ctx.shadowBlur = 18;
-          ctx.strokeStyle = "rgba(255,59,78," + (1 - f * 0.6) + ")";
+          ctx.strokeStyle = "rgba(" + S.pal.rgb + "," + (1 - f * 0.6) + ")";
           ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
         }
@@ -675,7 +1087,7 @@
         if (onHome()) { root.style.scrollBehavior = "auto"; window.scrollTo(0, 0); root.style.scrollBehavior = ""; }
       }
       var clean = clamp((rt - ZAP1) / (CLEAN1 - ZAP1), 0, 1), blue = rt > ZAP1 + 0.25;
-      K.drawRealm(ctx, W, H, t);
+      K.drawRealm(ctx, W, H, t, PP);
       if (clean > 0) { // the cleansing wave spreads out from where the skull was
         var cr = easeOut(clean) * (Math.hypot(W, H) + 40);
         ctx.save();
@@ -693,8 +1105,10 @@
         }
       }
 
+      // the other stories: their problem, then fixed
+      if (!hack) drawProblem(ctx, L, rt, dt, prob, tablet);
       // the skull: laughs while it deletes, panics when the beam hits, then shatters
-      if (rt < ZAP1) {
+      else if (rt < ZAP1) {
         var g = 0.12;
         if (rt < 0.35) g = 1 - (rt / 0.35) * 0.8;
         else if (rt > 1.45 && rt < 1.6) g = 0.6;
@@ -707,7 +1121,7 @@
         var jaw = laughing ? 9 * (0.5 + 0.5 * Math.sin(rt * 30)) : rt > AHA1 ? 10 : 1.5 + Math.sin(rt * 2);
         var shake = rt > AHA1 ? (Math.random() - 0.5) * 10 : 0;
         drawSkull(ctx, L.sx + shake, L.sy + shake * 0.5, L.S, jaw, g, eyes, rt, false);
-      } else if (!shards.length && rt < ZAP1 + 0.1) {
+      } else if (hack && !shards.length && rt < ZAP1 + 0.1) {
         for (var q = 0; q < 70; q++) {
           var a = Math.random() * Math.PI * 2, sp = 80 + Math.random() * 420;
           shards.push({ x: L.sx + (Math.random() - 0.5) * L.S * 0.6, y: L.sy + (Math.random() - 0.5) * L.S * 0.7,
@@ -730,7 +1144,7 @@
 
       // the portal home, near the bottom: red, then blue once it's clean
       var exitK = clamp((rt - DIVE) / 0.15, 0, 1);
-      K.drawPortal(ctx, W / 2, L.py, L.pr * easeOutBack(clamp(rt / 0.4, 0, 1)) * (1 + Math.sin(t * 6) * 0.05) * (1 + exitK * 0.3), t * 6, true, !blue);
+      K.drawPortal(ctx, W / 2, L.py, L.pr * easeOutBack(clamp(rt / 0.4, 0, 1)) * (1 + Math.sin(t * 6) * 0.05) * (1 + exitK * 0.3), t * 6, true, blue ? false : PP);
 
       // ---- SystemBuddy ----
       if (rt >= SB_PORTAL) {
@@ -831,7 +1245,7 @@
         if (trail.length > 26) trail.shift();
         K.drawTrail(ctx, blue ? Cb : C, trail);
         ctx.save();
-        ctx.shadowColor = blue ? "rgba(95,215,255,0.8)" : "rgba(255,60,80,0.9)";
+        ctx.shadowColor = blue ? "rgba(95,215,255,0.8)" : "rgba(" + PP.glow + ",0.9)";
         ctx.shadowBlur = 18;
         K.drawShip(ctx, blue ? Cb : C, shx, shy, head, size, flame);
         ctx.restore();
@@ -847,7 +1261,7 @@
         flash = Math.max(0, flash - dt * 3.2);
       }
       if (exitK > 0) K.glowAt(ctx, W / 2, L.py, L.pr * (1.5 + exitK * 3), 0.9 * exitK, false);
-      if (fancy() && rt < ZAP1) {
+      if (hack && fancy() && rt < ZAP1) {
         var gl = rt < 0.35 || (rt > AHA1) ? 3 : Math.random() < 0.05 ? 1 : 0;
         if (gl) tear(ctx, el, W, H, gl, 30);
       }
@@ -906,7 +1320,7 @@
       ctx.font = "13px " + MONO;
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(220,240,255,0.85)";
-      ctx.fillText("SystemBuddy stopped " + CMD, W / 2, H - 52);
+      ctx.fillText("SystemBuddy " + S.done, W / 2, H - 52);
       ctx.fillText("Click or press any key to go back", W / 2, H - 30);
     }
     paint();

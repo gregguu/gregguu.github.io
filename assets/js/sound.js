@@ -228,6 +228,11 @@
       tone({ f: 110, a: 0.005, hold: 0.35, r: 0.1, vol: 0.14, type: "sawtooth", lp: 1500 });
       tone({ f: 117, a: 0.005, hold: 0.35, r: 0.1, vol: 0.12, type: "square", lp: 1500 });
     },
+    // a new ticket: a bright two-note notification
+    ping: function () {
+      tone({ f: 1568, a: 0.002, r: 0.18, vol: 0.06, type: "triangle" });
+      tone({ f: 2093, at: 0.07, a: 0.002, r: 0.26, vol: 0.05, type: "triangle" });
+    },
     laugh: function () {
       for (var i = 0; i < 4; i++) tone({ f: 260 - i * 18, to: 190 - i * 15, at: i * 0.16, a: 0.01, hold: 0.06, r: 0.06, vol: 0.12, type: "sawtooth", lp: 1400, vib: [28, 25] });
     },
@@ -275,7 +280,9 @@
   var LEVEL = {"tap": 9.74, "on": 1.56, "off": 1.53, "swish": 8.54, "pop": 2.54, "unpop": 2.48, "menuOpen": 1.56, "menuClose": 3.61, "portalOpen": 0.81, "enter": 1.21, "hyper": 0.92, "arrive": 1.38, "land": 0.86, "shoot": 2.24, "hit": 6.85, "smash": 2.78, "crack": 1.66, "damage": 0.95, "explode": 0.71, "respawn": 1.84, "power": 1.94, "alarm": 0.85, "redPortal": 0.88, "glitch": 2.54, "key": 3.53, "granted": 0.79, "laugh": 1.1, "whoosh": 2.61, "panic": 1.01, "worried": 0.94, "blip": 2.27, "aha": 1.97, "zap": 1.04, "shatter": 0.94, "success": 1.89, "sparkle": 1.64, "uturn": 1.02};
   LEVEL.suck = 1;
   LEVEL.drop = 1.05; // a little under the pickup sound
-  var GAP = { drop: 0.25, shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04, swish: 0.03, pop: 0.03, unpop: 0.03, blip: 0.05 };
+  LEVEL.error = 0.34; // the buzz in the secret's stories, about as loud as the skull's laugh
+  LEVEL.ping = 2.25;
+  var GAP = { ping: 0.09, drop: 0.25, shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04, swish: 0.03, pop: 0.03, unpop: 0.03, blip: 0.05 };
 
   function play(name, opt) {
     var fn = SOUNDS[name];

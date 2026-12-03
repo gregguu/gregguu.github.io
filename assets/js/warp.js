@@ -48,16 +48,23 @@
   var easeOutBack = function (x) { var c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
   var easeIn = function (x) { return x * x * x; };
 
+  // Colour sets for the secret's portals and the world behind them (breach.js
+  // brings its own for each story; `true` means this red one)
+  var RED = { core: "255,235,235", mid: "255,80,90", edge: "170,0,25", fade: "120,0,15", ring: "#FF3B4E", glow: "255,30,50",
+    arc: "255,210,210", hot: "255,90,100", bg: ["#3A0008", "#120003", "#050001"], speck: "255,40,60", speck2: "255,230,230" };
+  function palette(p) { return p === true ? RED : p || null; }
+
   // The blue portal: a glowing ring with a bright core and spinning arcs.
-  // The secret (breach.js) uses a red one.
+  // The secret (breach.js) uses coloured ones.
   function drawPortal(ctx, x, y, r, spin, dark, red) {
     if (r <= 0.5) return;
+    var P = palette(red);
     var g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    if (red) {
-      g.addColorStop(0, "rgba(255,235,235,0.95)");
-      g.addColorStop(0.35, "rgba(255,80,90,0.9)");
-      g.addColorStop(0.75, "rgba(170,0,25,0.8)");
-      g.addColorStop(1, "rgba(120,0,15,0)");
+    if (P) {
+      g.addColorStop(0, "rgba(" + P.core + ",0.95)");
+      g.addColorStop(0.35, "rgba(" + P.mid + ",0.9)");
+      g.addColorStop(0.75, "rgba(" + P.edge + ",0.8)");
+      g.addColorStop(1, "rgba(" + P.fade + ",0)");
     } else {
       g.addColorStop(0, "rgba(235,250,255,0.95)");
       g.addColorStop(0.35, "rgba(110,220,255,0.85)");
@@ -69,15 +76,15 @@
     ctx.ellipse(x, y, r, r * 0.92, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.save();
-    ctx.shadowColor = red ? "rgba(255,30,50,0.95)" : "rgba(90,200,255,0.9)";
+    ctx.shadowColor = P ? "rgba(" + P.glow + ",0.95)" : "rgba(90,200,255,0.9)";
     ctx.shadowBlur = 18;
     ctx.lineWidth = 3;
-    ctx.strokeStyle = red ? "#FF3B4E" : dark ? "#8FE3FF" : "#2E7FE0";
+    ctx.strokeStyle = P ? P.ring : dark ? "#8FE3FF" : "#2E7FE0";
     ctx.beginPath();
     ctx.ellipse(x, y, r, r * 0.92, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = red ? "rgba(255,210,210,0.9)" : "rgba(200,245,255,0.9)";
+    ctx.strokeStyle = P ? "rgba(" + P.arc + ",0.9)" : "rgba(200,245,255,0.9)";
     for (var i = 0; i < 3; i++) {
       var a = spin + (i * Math.PI * 2) / 3;
       ctx.beginPath();
@@ -218,20 +225,22 @@
   // The ship melting into (or out of) the light: a bright glow around it
   function glowAt(ctx, x, y, r, alpha, red) {
     if (alpha <= 0) return;
+    var P = palette(red);
     var g = ctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, "rgba(255,255,255," + alpha + ")");
-    g.addColorStop(0.4, (red ? "rgba(255,90,100," : "rgba(150,225,255,") + alpha * 0.7 + ")");
-    g.addColorStop(1, red ? "rgba(200,0,30,0)" : "rgba(90,180,255,0)");
+    g.addColorStop(0.4, (P ? "rgba(" + P.hot + "," : "rgba(150,225,255,") + alpha * 0.7 + ")");
+    g.addColorStop(1, P ? "rgba(" + P.edge + ",0)" : "rgba(90,180,255,0)");
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   }
 
   var scan = null;
-  function drawRealm(ctx, W, H, t) {
+  function drawRealm(ctx, W, H, t, pal) {
+    var P = palette(pal) || RED;
     var bg = ctx.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, Math.hypot(W, H) * 0.6);
-    bg.addColorStop(0, "#3A0008");
-    bg.addColorStop(0.5, "#120003");
-    bg.addColorStop(1, "#050001");
+    bg.addColorStop(0, P.bg[0]);
+    bg.addColorStop(0.5, P.bg[1]);
+    bg.addColorStop(1, P.bg[2]);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
     if (!scan) {
@@ -245,7 +254,7 @@
     ctx.fillStyle = scan;
     ctx.fillRect(0, 0, W, H);
     for (var i = 0; i < 70; i++) { // static
-      ctx.fillStyle = Math.random() < 0.7 ? "rgba(255,40,60," + Math.random() * 0.35 + ")" : "rgba(255,230,230," + Math.random() * 0.25 + ")";
+      ctx.fillStyle = Math.random() < 0.7 ? "rgba(" + P.speck + "," + Math.random() * 0.35 + ")" : "rgba(" + P.speck2 + "," + Math.random() * 0.25 + ")";
       ctx.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 3, 1);
     }
   }
@@ -582,7 +591,7 @@
   // pieces the secret (breach.js) borrows
   window.ggWarpKit = {
     calm: calm, colours: colours, makeCanvas: makeCanvas, drawPortal: drawPortal, drawShip: drawShip,
-    drawTrail: drawTrail, glowAt: glowAt, spiralPath: spiralPath, drawRealm: drawRealm, comeOut: comeOut,
+    drawTrail: drawTrail, glowAt: glowAt, spiralPath: spiralPath, drawRealm: drawRealm, comeOut: comeOut, RED: RED,
     setBusy: function (b) { busy = b; }, isBusy: function () { return busy; }
   };
 
