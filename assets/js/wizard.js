@@ -234,6 +234,51 @@
       w.speed = speed;
       return false;
     }
+    // Which way to run. Away from the ship (dodging side to side), with the
+    // walls pushing him back toward open space. If he's backed against a wall
+    // and running away would mean running at the ship, he breaks along the
+    // wall instead, on the side away from the ship, and sticks with that for
+    // a moment (or blinks out, if he can). So he never just presses against
+    // the edge of the screen.
+    function fleeWay(w, s, bx, by, dt) {
+      var b = bounds(), M = 70;
+      if (w.dodge && w.dodge.t > 0) { w.dodge.t -= dt; return w.dodge; }
+      var away = s ? Math.atan2(by - s.y, bx - s.x) : Math.random() * TAU;
+      var a = away + (w.state === "flee" ? w.jukeA : 0), dx = Math.cos(a), dy = Math.sin(a), px = 0, py = 0;
+      if (w.x - b.x0 < M) px += 1 - (w.x - b.x0) / M;
+      if (b.x1 - w.x < M) px -= 1 - (b.x1 - w.x) / M;
+      if (w.y - b.y0 < M) py += 1 - (w.y - b.y0) / M;
+      if (b.y1 - w.y < M) py -= 1 - (b.y1 - w.y) / M;
+      var push = Math.hypot(px, py);
+      if (push > 0.45 && s) {
+        var nxw = px / push, nyw = py / push; // the way out from the wall(s)
+        var awx = Math.cos(away), awy = Math.sin(away);
+        if (awx * nxw + awy * nyw < 0.25) { // away from the ship is into the wall: break along it
+          if (w.blinkCd <= 0 && Math.random() < 0.6) { blink(w, s, bx, by); return { x: 0, y: 0 }; }
+          var tx = -nyw, ty = nxw; // along the wall...
+          if (tx * (bx - s.x) + ty * (by - s.y) < 0) { tx = -tx; ty = -ty; } // ...on the side away from the ship
+          var ox = tx * 0.85 + nxw * 0.55, oy = ty * 0.85 + nyw * 0.55, ol = Math.hypot(ox, oy) || 1; // and a little out into the open
+          w.dodge = { x: ox / ol, y: oy / ol, t: 0.4 + Math.random() * 0.2 };
+          return w.dodge;
+        }
+      }
+      dx += px * 1.5; dy += py * 1.5;
+      var l = Math.hypot(dx, dy) || 1;
+      return { x: dx / l, y: dy / l };
+    }
+    function blink(w, s, bx, by) { // he pops up somewhere else, away from the ship
+      w.blinkCd = 5;
+      var ax = bx - s.x, ay = by - s.y, al = Math.hypot(ax, ay) || 1, jump = 170 + Math.random() * 80;
+      var to = inside(w.x + ax / al * jump + (Math.random() - 0.5) * 80, w.y + ay / al * jump + (Math.random() - 0.5) * 80);
+      if (Math.hypot(to.x - s.x, to.y - SH * PX * 0.45 - s.y) < 160) { // the way away is a wall: go past the ship instead
+        to = inside(w.x - ax / al * (al + 200), w.y - ay / al * (al + 200));
+      }
+      puff(bx, by, 14, [w.robe.O, w.robe.R, "#FFFFFF"], 120);
+      w.x = to.x; w.y = to.y;
+      puff(w.x, w.y - SH * PX * 0.45, 14, [w.robe.O, w.robe.R, "#FFFFFF"], 120);
+      sfx("sparkle", { gain: 0.6 });
+    }
+
     function update(dt) {
       clock += dt;
       for (var i = puffs.length - 1; i >= 0; i--) {
@@ -260,15 +305,7 @@
       }
       // a blink: sometimes, when the ship is right on him, he pops up somewhere else
       if (flying && (w.state === "flee" || w.state === "tired") && dist < 75 && w.blinkCd <= 0) {
-        w.blinkCd = 5;
-        if (Math.random() < 0.55) {
-          var ax = bx - s.x, ay = by - s.y, al = Math.hypot(ax, ay) || 1, jump = 170 + Math.random() * 80;
-          var to = inside(w.x + ax / al * jump + (Math.random() - 0.5) * 80, w.y + ay / al * jump + (Math.random() - 0.5) * 80);
-          puff(bx, by, 14, [w.robe.O, w.robe.R, "#FFFFFF"], 120);
-          w.x = to.x; w.y = to.y;
-          puff(w.x, w.y - SH * PX * 0.45, 14, [w.robe.O, w.robe.R, "#FFFFFF"], 120);
-          sfx("sparkle", { gain: 0.6 });
-        }
+        if (Math.random() < 0.55) blink(w, s, bx, by); else w.blinkCd = 5;
       }
 
       switch (w.state) {
@@ -289,10 +326,8 @@
             if (dist < NOTICE) { w.state = "flee"; w.stamina = 1.0 + Math.random() * 0.5; }
             else { w.state = "walk"; w.goal = somewhere(); }
           }
-          var sp = w.state === "flee" ? RUN : TIRED, away = s ? Math.atan2(by - s.y, bx - s.x) : Math.random() * TAU;
-          var a = away + (w.state === "flee" ? w.jukeA : 0), nx = w.x + Math.cos(a) * sp * dt, ny = w.y + Math.sin(a) * sp * dt, b = bounds();
-          if (nx < b.x0 || nx > b.x1) { nx = clamp(nx, b.x0, b.x1); w.jukeA = -w.jukeA; } // cornered: he slides along the edge
-          if (ny < b.y0 || ny > b.y1) { ny = clamp(ny, b.y0, b.y1); w.jukeA = -w.jukeA; }
+          var sp = w.state === "flee" ? RUN : TIRED, d = fleeWay(w, s, bx, by, dt), b = bounds();
+          var nx = clamp(w.x + d.x * sp * dt, b.x0, b.x1), ny = clamp(w.y + d.y * sp * dt, b.y0, b.y1);
           if (Math.abs(nx - w.x) > 0.3) w.face = nx > w.x ? 1 : -1;
           w.x = nx; w.y = ny; w.speed = sp;
           if (w.state === "flee" && Math.random() < dt * 14) puff(w.x - w.face * 8, w.y - 2, 1, ["rgba(160,170,190,0.8)"], 30);
