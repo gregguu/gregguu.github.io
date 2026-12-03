@@ -411,7 +411,7 @@
     var far = Math.hypot(W, H);
     var tunnel = makeTunnel(W, H);
     var t0 = performance.now(), prev = t0;
-    var target = null, outPath = null, trail = [];
+    var target = null, outPath = null, trail = [], landed = false;
 
     function frame(now) {
       var t = (now - t0) / 1000;
@@ -440,10 +440,25 @@
 
       // 3. the ship flies out of the light toward you, curving down the page
       var fly = clamp((t - 0.85) / 1.3, 0, 1);
+      // 4. on the home page it reaches the game's ship spot and the game takes
+      //    over for the landing; its trail catches up with it as it goes
+      if (fly >= 1 && target && !landed) {
+        landed = true;
+        if (target.home && typeof window.ggShipLand === "function") {
+          var back = outPath(0.01);
+          var spd = Math.hypot(target.x - back.x, target.y - back.y) / 0.01 * (2.2 / 1.3); // speed at the end of the curve
+          var dir = Math.atan2(target.y - back.y, target.x - back.x);
+          window.ggShipLand({ x: target.x, y: target.y, angle: dir, vx: Math.cos(dir) * spd, vy: Math.sin(dir) * spd });
+        }
+      }
+      if (landed && trail.length) {
+        trail.splice(0, 3);
+        if (trail.length) drawTrail(ctx, C, trail);
+      }
       if (t >= 0.85 && fly < 1) {
         if (!target) {
           var home = typeof window.ggShipPosition === "function" ? window.ggShipPosition() : null;
-          target = home ? { x: home.x, y: home.y } : { x: px + (px > W / 2 ? -1 : 1) * W * 0.22, y: H + 70 };
+          target = home ? { x: home.x, y: home.y, home: true } : { x: px + (px > W / 2 ? -1 : 1) * W * 0.22, y: H + 70 };
           outPath = spiralPath(px, py, target.x, target.y, W, H);
         }
         var u = Math.pow(fly, 2.2); // slow out of the light, then picks up speed

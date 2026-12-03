@@ -34,7 +34,7 @@
   var W = 0, H = 0, dpr = 1;
   var C = {};
   var ship, bullets = [], rocks = [], drops = [], sparks = [], chunks = [], projects = [];
-  var smoke = [], rings = [], pending = null, smokeTimer = 0;
+  var smoke = [], rings = [], glints = [], pending = null, smokeTimer = 0, land = null;
   var HULL = 3;
   var control = "auto", lastInput = 0, keys = {};
   // A click on an asteroid: the ship flies under it and shoots until it cracks
@@ -106,6 +106,24 @@
   // ship's lane, and not on top of each other. Falls back to the CSS spots.
   // Where the ship rests: low on the field, and on phones just above the hint
   function shipHome() { return W < 760 ? H - 68 : H - 80; }
+
+  // the spot nearest the middle of the ship's lane that no rock or name tag covers
+  function clearSpot() {
+    var rect = field.getBoundingClientRect(), y = shipHome();
+    var boxes = projects.map(function (p) {
+      var a = p.el.getBoundingClientRect(), n = p.el.querySelector(".rock__name").getBoundingClientRect();
+      return { l: Math.min(a.left, n.left) - rect.left - 18, r: Math.max(a.right, n.right) - rect.left + 18,
+        t: a.top - rect.top - 18, b: Math.max(a.bottom, n.bottom) - rect.top + 18 };
+    });
+    for (var k = 0; k <= 16; k++) {
+      var off = Math.ceil(k / 2) * W * 0.05 * (k % 2 ? -1 : 1);
+      var x = W / 2 + off;
+      if (x < 40 || x > W - 40) continue;
+      var free = boxes.every(function (b) { return x + 26 < b.l || x - 26 > b.r || y + 30 < b.t || y - 34 > b.b; });
+      if (free) return x;
+    }
+    return W / 2;
+  }
 
   function placeRocks(rect) {
     var w = rect.width, h = rect.height;
@@ -181,6 +199,20 @@
       return;
     }
 
+    // short screens: if no layout fits, try slightly smaller rocks before giving up
+    var sizes = [150, 132, 116, 104, 94, 86];
+    for (var si = 0; si < sizes.length; si++) {
+      if (si > 0) {
+        field.style.setProperty("--rock-size", sizes[si] + "px");
+        size = projects[0].el.offsetWidth;
+        halfW = Math.max(size / 2, 108);
+        minY = size / 2 + 20;
+        maxY = h - 120 - size / 2 - label;
+      }
+      if (tryScatter()) return;
+    }
+    field.style.removeProperty("--rock-size");
+    function tryScatter() {
     for (var attempt = 0; attempt < 40; attempt++) {
       var placed = [], ok = true;
       for (var i = 0; i < projects.length && ok; i++) {
@@ -197,8 +229,10 @@
       }
       if (ok) {
         placed.forEach(function (q, i) { projects[i].fx = q.x / w; projects[i].fy = q.y / h; });
-        return;
+        return true;
       }
+    }
+    return false;
     }
     // no room for a random layout: use the spots written in the page
     projects.forEach(function (p) {
@@ -419,6 +453,8 @@
     } else if (ship.state === "dead") {
       ship.timer -= dt;
       if (ship.timer <= 0) respawnShip();
+    } else if (ship.state === "landing") {
+      updateLanding(dt);
     } else if (ship.state === "respawn") {
       ship.timer += dt;
       var k = Math.min(1, ship.timer / 0.8);
@@ -426,7 +462,6 @@
       ship.y = ship.fromY + (shipHome() - ship.fromY) * e;
       if (k >= 1) {
         ship.state = "alive";
-        if (pending) { var p = pending; pending = null; if (!p.open) startAttack(p); }
       }
     } else if (ship.hp < HULL && !calm) {
       // a damaged ship trails smoke, and fire on its last hit
@@ -446,9 +481,104 @@
       if (m.life <= 0) smoke.splice(i, 1);
     }
     for (i = rings.length - 1; i >= 0; i--) {
-      rings[i].r += 260 * dt;
+      rings[i].r += (rings[i].speed || 260) * dt;
       rings[i].life -= dt;
       if (rings[i].life <= 0) rings.splice(i, 1);
+    }
+    for (i = glints.length - 1; i >= 0; i--) {
+      glints[i].y += glints[i].vy * dt;
+      glints[i].life -= dt;
+      if (glints[i].life <= 0) glints.splice(i, 1);
+    }
+  }
+
+  // ---------- Landing after a warp jump ----------
+  // warp.js flies the ship out of the portal and hands it over here. It comes
+  // in fast, fires its thrusters to brake, swings round to face up with a
+  // little wobble, and touches down in a puff of dust. No shooting until then.
+  window.ggShipLand = function (v) {
+    if (!ship || calm) return false;
+    var rect = field.getBoundingClientRect();
+    var a = v.angle + Math.PI / 2; // warp angles point along the flight; here 0 is nose up
+    a = Math.atan2(Math.sin(a), Math.cos(a));
+    var speed = Math.hypot(v.vx, v.vy), cap = 460, f = speed > cap ? cap / speed : 1;
+    ship.state = "landing";
+    ship.angle = a;
+    ship.hurt = 0;
+    land = { t: 0, hx: ship.x, hy: ship.y, ox: v.x - rect.left - ship.x, oy: v.y - rect.top - ship.y,
+      vx: v.vx * f, vy: v.vy * f, a: a, va: 0, touched: false, exhaust: 0 };
+    ship.x = land.hx + land.ox;
+    ship.y = land.hy + land.oy;
+    bullets.length = 0;
+    burst(ship.x, ship.y, C.cockpit, 10);
+    window.ggWarping = false;
+    kick();
+    return true;
+  };
+
+  function updateLanding(dt) {
+    var L = land;
+    L.t += dt;
+    // springs: the ship settles on its spot and its nose swings round to face up
+    L.vx += (-90 * L.ox - 11 * L.vx) * dt; L.ox += L.vx * dt;
+    L.vy += (-90 * L.oy - 11 * L.vy) * dt; L.oy += L.vy * dt;
+    L.va += (-34 * L.a - 6.2 * L.va) * dt; L.a += L.va * dt; // a slower swing, so you see it turn and wobble upright
+    ship.x = L.hx + L.ox;
+    ship.y = L.hy + L.oy;
+    ship.angle = L.a;
+    // braking thrusters: puffs blow out of the engine while it turns
+    L.exhaust -= dt;
+    if (L.t < 0.75 && L.exhaust <= 0) {
+      L.exhaust = 0.022;
+      var ex = -Math.sin(ship.angle), ey = Math.cos(ship.angle); // the way the engine points
+      var power = 1 - L.t / 0.75;
+      smoke.push({ x: ship.x + ex * 15, y: ship.y + ey * 15,
+        vx: ex * (90 + Math.random() * 60) * power + (Math.random() - 0.5) * 30,
+        vy: ey * (90 + Math.random() * 60) * power + (Math.random() - 0.5) * 30,
+        life: 0.45, max: 0.45, size: 2 + Math.random() * 2.5, kind: L.t < 0.3 ? "fire" : "smoke" });
+    }
+    if (!L.touched && L.t > 0.4 && (L.t > 0.7 || (Math.abs(L.a) < 0.12 && Math.hypot(L.ox, L.oy) < 6))) {
+      L.touched = true;
+      touchdown(ship.x, ship.y + 12);
+    }
+    if (L.t > 1.2 && L.touched) {
+      ship.state = "alive";
+      ship.angle = 0;
+      land = null;
+      fireTimer = 0.3; // a short breath, then it opens fire
+    }
+  }
+
+  function touchdown(x, y) {
+    shake(3, 0.15);
+    // a flat shockwave along the "ground" and a quick pulse around the ship
+    rings.push({ x: x, y: y, r: 8, life: 0.55, max: 0.55, sy: 0.3, speed: 330, width: 2.5, color: C.shot });
+    rings.push({ x: x, y: y - 12, r: 4, life: 0.35, max: 0.35, speed: 150, width: 2, color: C.cockpit });
+    var i, a, sp;
+    // dust rolls out to both sides
+    for (i = 0; i < 12; i++) {
+      var side = i % 2 ? 1 : -1;
+      sp = 50 + Math.random() * 90;
+      smoke.push({ x: x + side * Math.random() * 8, y: y + (Math.random() - 0.5) * 4,
+        vx: side * sp, vy: -Math.random() * 18, life: 0.7 + Math.random() * 0.4, max: 1.1,
+        size: 3 + Math.random() * 3, kind: "smoke" });
+    }
+    // sparks skid along the ground, a few kick up
+    for (i = 0; i < 16; i++) {
+      a = (i % 2 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.5;
+      sp = 130 + Math.random() * 150;
+      sparks.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.4 - 10, life: 0.35 + Math.random() * 0.3, color: i % 3 ? C.shot : C.cockpit });
+    }
+    for (i = 0; i < 5; i++) {
+      a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;
+      sp = 70 + Math.random() * 80;
+      sparks.push({ x: x, y: y - 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45, color: C.shield });
+    }
+    // and a few twinkles drift up around it
+    for (i = 0; i < 6; i++) {
+      glints.push({ x: x + (Math.random() - 0.5) * 70, y: y - 10 - Math.random() * 30, vy: -14 - Math.random() * 16,
+        life: 0.5 + Math.random() * 0.5, max: 1, size: 3 + Math.random() * 3.5, color: i % 2 ? C.cockpit : C.shield });
+      glints[glints.length - 1].max = glints[glints.length - 1].life;
     }
   }
 
@@ -460,7 +590,9 @@
 
     if (control === "player" && performance.now() - lastInput > 3500) control = "auto";
     updateShipLife(dt);
-    var alive = ship.state === "alive";
+    // while the warp ship is still flying in, this one holds still and holds fire
+    var alive = ship.state === "alive" && !window.ggWarping;
+    if (pending && alive && !attack) { var waiting = pending; pending = null; if (!waiting.open) startAttack(waiting); }
 
     if (attack) {
       attack.t += dt;
@@ -693,6 +825,7 @@
       ctx.globalAlpha = 1;
     }
     var flicker = calm ? 1 : 0.75 + Math.random() * 0.5;
+    if (s.state === "landing" && land) flicker *= 1 + 1.6 * Math.max(0, 1 - land.t / 0.7);
     ctx.fillStyle = C.shot;
     ctx.beginPath(); ctx.moveTo(-5, 12); ctx.lineTo(0, 12 + 12 * flicker); ctx.lineTo(5, 12); ctx.closePath(); ctx.fill();
     ctx.fillStyle = C.shade;
@@ -769,14 +902,25 @@
     });
     ctx.globalAlpha = 1;
     rings.forEach(function (rg) {
-      ctx.globalAlpha = Math.max(0, rg.life / 0.6);
-      ctx.strokeStyle = C.shot;
-      ctx.lineWidth = 3;
+      ctx.globalAlpha = Math.max(0, rg.life / (rg.max || 0.6));
+      ctx.strokeStyle = rg.color || C.shot;
+      ctx.lineWidth = rg.width || 3;
       ctx.beginPath();
-      ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+      ctx.ellipse(rg.x, rg.y, rg.r, rg.r * (rg.sy || 1), 0, 0, Math.PI * 2);
       ctx.stroke();
     });
     ctx.globalAlpha = 1;
+    glints.forEach(function (g) {
+      var k = 1 - g.life / g.max, z = g.size * Math.sin(Math.PI * k);
+      ctx.fillStyle = g.color;
+      ctx.beginPath();
+      ctx.moveTo(g.x, g.y - z);
+      ctx.quadraticCurveTo(g.x, g.y, g.x + z, g.y);
+      ctx.quadraticCurveTo(g.x, g.y, g.x, g.y + z);
+      ctx.quadraticCurveTo(g.x, g.y, g.x - z, g.y);
+      ctx.quadraticCurveTo(g.x, g.y, g.x, g.y - z);
+      ctx.fill();
+    });
     sparks.forEach(function (s) {
       ctx.globalAlpha = Math.max(0, Math.min(1, s.life * 2));
       ctx.fillStyle = s.color;
@@ -861,7 +1005,7 @@
 
   function startAttack(p) {
     if (calm) { crack(p); draw(); return; }
-    if (ship.state !== "alive") { pending = p; kick(); return; }
+    if (ship.state !== "alive" || window.ggWarping) { pending = p; kick(); return; }
     var tx = p.x, ty = Math.min(H - 40, p.y + p.r + 110);
     var dist = Math.hypot(tx - ship.x, ty - ship.y);
     attack = { p: p, fx: ship.x, fy: ship.y, tx: tx, ty: ty, t: 0, dur: Math.min(0.75, 0.3 + dist / 1400), after: 1.4 };
@@ -919,10 +1063,12 @@
   setupProjects();
   bindRocks();
   layout();
+  if (window.ggWarping) ship.x = clearSpot(); // where the warp ship will land
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
     var anyOpen = projects.some(function (p) { return p.open; });
     if (W < 760 && !anyOpen) projects.forEach(function (p) { p.fx = null; p.fy = null; });
     layout();
+    if (window.ggWarping && ship.state === "alive") ship.x = clearSpot();
   });
   kick();
 })();

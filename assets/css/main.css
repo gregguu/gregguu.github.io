@@ -445,13 +445,14 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
 }
 .field__intro a { pointer-events: auto; }
 .field__name {
+  width: fit-content; /* the box hugs the text, so rocks can float beside it */
   font-size: var(--step-5);
   line-height: 0.92;
   letter-spacing: -0.02em;
   margin: 0 0 0.4em;
 }
 .field__name span { display: block; }
-.field__line { font-size: var(--step-1); line-height: 1.45; max-width: 21em; }
+.field__line { width: fit-content; font-size: var(--step-1); line-height: 1.45; max-width: 21em; }
 
 /* Each project is an asteroid: field.js draws the rock, this is the link on top */
 .field__rocks {
@@ -464,7 +465,7 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   pointer-events: none;
 }
 .rock {
-  --size: 150px;
+  --size: var(--rock-size, 150px);
   position: absolute;
   left: var(--x);
   top: var(--y);
