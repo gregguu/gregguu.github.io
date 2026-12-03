@@ -1,6 +1,7 @@
 /*
- * Art for "Detailed graphics": pixel asteroids, the ship, its laser bolts and
- * the power-ups (made with PixelLab), used by the game, the warp and the secret.
+ * Art for "Detailed graphics": pixel asteroids, the ship, its laser bolts, the
+ * power-ups and the portal (made with PixelLab), used by the game, the warp
+ * and the secret.
  * The Graphics switch in the menu turns it off, and everything goes back to
  * the plain drawn shapes. The choice is saved.
  */
@@ -50,7 +51,7 @@
 
   var art = {
     rocksBig: [], rocksSmall: [], shipLight: null, shipDark: null, bolt: null, boltAuto: null, burst: null,
-    triple: null, shield: null,
+    triple: null, shield: null, portal: null, portalEdge: null,
     detailed: function () { return loaded && detailedChoice(); },
     // the ship follows the theme, like the drawn one: white at night, dark navy by day
     ship: function () { return root.getAttribute("data-theme") === "dark" ? art.shipLight : art.shipDark; },
@@ -69,8 +70,36 @@
   };
   window.ggArt = art;
 
-  Promise.all([load("art/asteroids.png"), load("art/ships.png"), load("art/powerups.png")]).then(function (im) {
-    var rocks = im[0], ships = im[1], ups = im[2], i;
+  // The portal art is blue. The secret's portals take other colours: the same
+  // art recoloured by brightness (dark, mid, bright), worked out once per colour.
+  function rgb(str) { return str.split(",").map(Number); }
+  art.tinted = function (s, P) {
+    if (!s || !P) return s;
+    var key = P.core + "|" + P.mid + "|" + P.edge;
+    s.tints = s.tints || {};
+    if (s.tints[key]) return s.tints[key];
+    var c = document.createElement("canvas");
+    c.width = s.c.width; c.height = s.c.height;
+    var g = c.getContext("2d");
+    g.drawImage(s.c, 0, 0);
+    var img = g.getImageData(0, 0, c.width, c.height), d = img.data;
+    var stops = [[0, rgb(P.fade)], [0.35, rgb(P.edge)], [0.7, rgb(P.mid)], [1, rgb(P.core)]];
+    for (var i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      var L = (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255, j = 1;
+      while (j < stops.length - 1 && L > stops[j][0]) j++;
+      var a = stops[j - 1], b = stops[j], k = Math.max(0, Math.min(1, (L - a[0]) / (b[0] - a[0])));
+      d[i] = a[1][0] + (b[1][0] - a[1][0]) * k;
+      d[i + 1] = a[1][1] + (b[1][1] - a[1][1]) * k;
+      d[i + 2] = a[1][2] + (b[1][2] - a[1][2]) * k;
+    }
+    g.putImageData(img, 0, 0);
+    s.tints[key] = { c: c, w: s.w, h: s.h };
+    return s.tints[key];
+  };
+
+  Promise.all([load("art/asteroids.png"), load("art/ships.png"), load("art/powerups.png"), load("art/portal.png")]).then(function (im) {
+    var rocks = im[0], ships = im[1], ups = im[2], gate = im[3], i;
     for (i = 0; i < 4; i++) art.rocksBig.push(tile(rocks, i * 128, 0, 128, 128));
     var skip = { 2: 1, 9: 1, 13: 1 }; // three odd shapes left out
     for (i = 0; i < 16; i++) if (!skip[i]) art.rocksSmall.push(tile(rocks, (i % 8) * 64, 128 + Math.floor(i / 8) * 64, 64, 64));
@@ -83,6 +112,9 @@
     // powerups.png: the triple-shot orb, the shield orb
     art.triple = tile(ups, 0, 0, 32, 32);
     art.shield = tile(ups, 32, 0, 32, 32);
+    // portal.png: the swirl, and a wispy edge that turns the other way over it
+    art.portal = tile(gate, 0, 0, 64, 64);
+    art.portalEdge = tile(gate, 64, 0, 64, 64);
     art.rocksBig = art.rocksBig.filter(Boolean);
     art.rocksSmall = art.rocksSmall.filter(Boolean);
     loaded = true;

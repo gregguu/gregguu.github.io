@@ -58,7 +58,8 @@
   // The secret (breach.js) uses coloured ones.
   function drawPortal(ctx, x, y, r, spin, dark, red) {
     if (r <= 0.5) return;
-    var P = palette(red);
+    var P = palette(red), art = window.ggArt;
+    if (art && art.detailed() && art.portal) { portalArt(ctx, art, x, y, r, spin, dark, P); return; }
     var g = ctx.createRadialGradient(x, y, 0, x, y, r);
     if (P) {
       g.addColorStop(0, "rgba(" + P.core + ",0.95)");
@@ -91,6 +92,29 @@
       ctx.ellipse(x, y, r * 0.72, r * 0.66, 0, a, a + 1.1);
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  // Detailed graphics: the pixel-art vortex turning inward, a wispy edge turning
+  // the other way over it, and a soft halo around both
+  function portalArt(ctx, art, x, y, r, spin, dark, P) {
+    var glow = P ? P.glow : "90,200,255";
+    ctx.save();
+    var g = ctx.createRadialGradient(x, y, r * 0.55, x, y, r * 1.5);
+    g.addColorStop(0, "rgba(" + glow + "," + (dark ? 0.4 : 0.28) + ")");
+    g.addColorStop(1, "rgba(" + glow + ",0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r * 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(x, y);
+    ctx.scale(1, 0.92);
+    ctx.save();
+    ctx.rotate(-spin * 0.3);
+    art.draw(ctx, art.tinted(art.portal, P), 0, 0, r * 2.1, 0);
+    ctx.restore();
+    if (dark) ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = dark ? 0.55 : 0.4;
+    ctx.rotate(spin * 0.17);
+    art.draw(ctx, art.tinted(art.portalEdge, P), 0, 0, r * 2.4, 0);
     ctx.restore();
   }
 
