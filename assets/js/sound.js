@@ -295,6 +295,22 @@
       tone({ f: 3951, at: 0.02, a: 0.002, r: 0.25, vol: 0.018, type: "sine" });
       tone({ f: 140, to: 60, slide: 0.18, a: 0.003, r: 0.2, vol: 0.08 });
     },
+    // mining: a dull scrape for each new crack, a crumble when the block
+    // breaks, and a bright pop when its cube reaches you
+    dig: function () {
+      var f = 750 + Math.random() * 400;
+      noise({ type: "bandpass", f: f, to: f * 0.7, q: 1.6, a: 0.002, r: 0.08, vol: 0.12 });
+      tone({ f: 180 + Math.random() * 40, to: 120, a: 0.002, r: 0.05, vol: 0.05, type: "square", lp: 600 });
+    },
+    crumble: function () {
+      noise({ type: "lowpass", f: 2400, to: 260, slide: 0.2, a: 0.003, r: 0.22, vol: 0.14 });
+      tone({ f: 120, to: 55, slide: 0.15, a: 0.003, r: 0.16, vol: 0.08 });
+      for (var i = 0; i < 4; i++) noise({ type: "highpass", f: 2500 + Math.random() * 2000, at: 0.02 + Math.random() * 0.12, a: 0.001, r: 0.025, vol: 0.05 });
+    },
+    collect: function () {
+      tone({ f: 1150 + Math.random() * 150, to: 1800, slide: 0.05, a: 0.002, r: 0.08, vol: 0.06, type: "triangle" });
+      tone({ f: 2400, at: 0.04, a: 0.002, r: 0.07, vol: 0.025 });
+    },
     zap: function () {
       tone({ f: 2200, to: 180, slide: 0.35, a: 0.003, r: 0.4, vol: 0.1, type: "sawtooth", lp: 5000 });
       tone({ f: 90, a: 0.005, hold: 0.25, r: 0.15, vol: 0.06, type: "square", lp: 700 });
@@ -331,7 +347,10 @@
   LEVEL.blast = 1.4; // as big as the ship exploding
   LEVEL.whirl = 1.15; // the shuriken: louder than the switch's click, under the beam
   LEVEL.slash = 2.8;
-  var GAP = { ping: 0.09, drop: 0.25, shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04, swish: 0.03, pop: 0.03, unpop: 0.03, blip: 0.05 };
+  LEVEL.dig = 6.4; // mining: quiet scrapes, a louder crumble, the pop a bit under a click
+  LEVEL.crumble = 3.7;
+  LEVEL.collect = 6.7;
+  var GAP = { dig: 0.05, crumble: 0.05, collect: 0.06, ping: 0.09, drop: 0.25, shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04, swish: 0.03, pop: 0.03, unpop: 0.03, blip: 0.05 };
 
   function play(name, opt) {
     var fn = SOUNDS[name];

@@ -1038,6 +1038,13 @@ kbd {
 @keyframes lightbox-in { from { opacity: 0; transform: scale(0.97); } }
 
 .not-found { padding-block: clamp(4rem, 12vw, 8rem); }
+.mine-tip { margin: 2.5rem 0 0; font-size: var(--step--1); color: var(--slate); }
+
+/* Mining (mine.js): the cracks, holes and bits sit over the page but under
+   the header. While you dig, nothing gets selected. */
+.mine-fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
+.is-mining, .is-mining * { -webkit-user-select: none; user-select: none; }
+.mine-pending [data-mine-wall] { visibility: hidden; }
 
 /* ---------- Footer ---------- */
 
