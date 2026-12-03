@@ -12,6 +12,8 @@
     {{ content }}
   </main>
   {% include footer.html %}
+  {%- assign term_projects = site.projects | sort: 'order' -%}
+  <script type="application/json" id="gg-term-data">{"skills": {{ site.data.skills | jsonify }}, "contact": {{ '/contact/' | relative_url | jsonify }}, "projects": [{% for p in term_projects %}{"title": {{ p.title | jsonify }}, "url": {{ p.url | relative_url | jsonify }}}{% unless forloop.last %},{% endunless %}{% endfor %}]}</script>
   <script src="{{ '/assets/js/sound.js' | relative_url }}?v={{ v }}" defer></script>
   <script src="{{ '/assets/js/art.js' | relative_url }}?v={{ v }}" defer></script>
   <script src="{{ '/assets/js/pages.js' | relative_url }}?v={{ v }}" defer></script>
@@ -26,6 +28,7 @@
   <script src="{{ '/assets/js/cursor.js' | relative_url }}?v={{ v }}" defer></script>
   <script src="{{ '/assets/js/mine.js' | relative_url }}?v={{ v }}" defer></script>
   <script src="{{ '/assets/js/secrets.js' | relative_url }}?v={{ v }}" defer></script>
+  <script src="{{ '/assets/js/terminal.js' | relative_url }}?v={{ v }}" defer></script>
   {% if page.scripts %}{% for script in page.scripts %}
   <script src="{{ script | relative_url }}?v={{ v }}" defer></script>
   {% endfor %}{% endif %}

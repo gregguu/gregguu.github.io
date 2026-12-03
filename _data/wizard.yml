@@ -47,6 +47,21 @@
     - "Leave the ship alone for a minute. Even pilots need sleep."
     - "Stop flying for a while and your ship will nod off. Any key wakes it."
 
+- id: terminal
+  tips:
+    - "Press the key left of the 1, the little backtick, and a terminal answers. Type help."
+    - "SystemBuddy listens on the backtick key. Try sudo hire-gregory, if you dare."
+
+- id: vault
+  tips:
+    - "There is a vault on this site that no page links to. The robots know where it is."
+    - "Hackers start with robots.txt. Then they read the source. Then they decode."
+
+- id: power
+  tips:
+    - "Blast enough rocks to pass nine thousand points, and feel the power."
+    - "Score over nine thousand in this sky and something wonderful happens."
+
 - id: night
   hours: [0, 5]
   tips:

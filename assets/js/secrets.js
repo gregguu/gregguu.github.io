@@ -22,7 +22,8 @@
     ].join("\n");
     console.log("%c" + hi, "color:#4263EB;font-family:monospace;font-size:14px;line-height:1.1;font-weight:700");
     console.log("%cThanks for looking under the hood.%c\nThe whole site is on GitHub: " + url +
-      "\nThere are a few secrets around here. The wizard on the home page knows them.\n- Gregory",
+      "\nThere are a few secrets around here. The wizard on the home page knows them." +
+      "\nSecurity folks: every site has a robots.txt. Mine is hiding something.\n- Gregory",
       "font-weight:700;font-size:13px", "font-size:12px");
   } catch (e) { /* no console, no problem */ }
 

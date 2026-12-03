@@ -1,0 +1,34 @@
+---
+layout: default
+title: Vault
+permalink: /vault/
+sitemap: false
+description: Nothing to see here.
+scripts:
+  - /assets/js/vault.js
+---
+<!--
+  TODO: remove before launch!!
+  backup of the vault passphrase, encoded so nobody can just read it:
+  cm90MTM6IHRiYnEtb2JsLW95bnB4LXlubw==
+-->
+<section class="wrap vault" aria-labelledby="vault-title">
+  <div class="vault__box" data-vault>
+    <p class="vault__label">SYSTEMBUDDY // RESTRICTED</p>
+    <h1 id="vault-title" class="vault__title">The vault</h1>
+    <p class="vault__text">This page isn't linked from anywhere. If you found it, you're already doing well. Enter the passphrase.</p>
+    <form class="vault__form" data-vault-form>
+      <label class="visually-hidden" for="vault-pass">Passphrase</label>
+      <span class="vault__prompt" aria-hidden="true">&gt;</span>
+      <input id="vault-pass" class="vault__input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="passphrase">
+      <button class="btn btn--primary vault__go" type="submit">Unlock</button>
+    </form>
+    <p class="vault__msg" role="status" aria-live="polite" data-vault-msg></p>
+    <div class="vault__won" data-vault-won hidden>
+      <p class="vault__label">ACCESS GRANTED</p>
+      <p class="vault__flag-intro">You captured the flag:</p>
+      <p class="vault__flag" data-vault-flag></p>
+      <p class="vault__text">Robots file, a comment in the source, base64, then a Caesar shift of 13. Nicely done. The terminal knows you now (press <kbd>`</kbd> and type <code>whoami</code>).</p>
+    </div>
+  </div>
+</section>

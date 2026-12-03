@@ -60,6 +60,17 @@
     var raf = 0, last = 0, visible = true, hintFaded = false;
 
     try { best = parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { best = 0; }
+    // scores are arcade-sized now (100 a rock): bring an old best up to match, once
+    try {
+      if (!localStorage.getItem("gg-field-x100")) {
+        best *= 100;
+        localStorage.setItem(BEST_KEY, String(best));
+        localStorage.setItem("gg-field-x100", "1");
+      }
+    } catch (e) { /* storage unavailable */ }
+    // Past 9,000 points: a power-up. The ship blazes with an aura, speed lines
+    // rush in, the score flashes and the game shouts about it. Once a run.
+    var POWER_AT = 9000, powered = false, power = 0, powerEl = null;
     bestEl.textContent = best;
 
     function readColours() {
@@ -310,7 +321,8 @@
     }
 
     function addScore(n) {
-      score = Math.max(0, score + n);
+      score = Math.max(0, score + n * 100);
+      if (!powered && score > POWER_AT) powerUp();
       scoreEl.textContent = score;
       scoreEl.classList.remove("is-bumped");
       void scoreEl.offsetWidth;
@@ -562,6 +574,55 @@
       }
     }
 
+    function powerUp() {
+      powered = true;
+      power = 6;
+      ship.triple = Math.max(ship.triple, 6);
+      ship.shield = Math.max(ship.shield, 6);
+      sfx("charge");
+      setTimeout(function () { if (!dead) sfx("success"); }, 450);
+      shake(6, 0.5);
+      scoreEl.classList.remove("is-over");
+      void scoreEl.offsetWidth;
+      scoreEl.classList.add("is-over");
+      if (!powerEl) {
+        powerEl = document.createElement("p");
+        powerEl.className = "field__power";
+        powerEl.setAttribute("role", "status");
+        field.appendChild(powerEl);
+      }
+      powerEl.textContent = "My power is over 9000!";
+      powerEl.classList.remove("is-on");
+      void powerEl.offsetWidth;
+      powerEl.classList.add("is-on");
+      setTimeout(function () { if (powerEl) powerEl.classList.remove("is-on"); }, 3200);
+    }
+    // the aura: a flickering blaze around the ship with sparks rising off it
+    function drawPower(dark) {
+      if (power <= 0 || ship.state !== "alive") return;
+      var k = Math.min(1, power / 1.2) * Math.min(1, (6 - power) * 4), x = ship.x, y = ship.y, now = t;
+      if (animOn() && power > 4.6) focusLines(x, y, (power - 4.6) / 1.4, dark);
+      ctx.save();
+      ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
+      for (var layer = 0; layer < 3; layer++) {
+        var R = (34 - layer * 8) * (1 + 0.08 * Math.sin(now * 18 + layer)), spikes = 14;
+        ctx.beginPath();
+        for (var i = 0; i <= spikes * 2; i++) {
+          var a = (i / (spikes * 2)) * Math.PI * 2, out = i % 2 ? 0.72 : 1 + 0.25 * Math.sin(now * 23 + i * 1.7);
+          var rr = R * out * (a > Math.PI ? 1 : 1.25); // taller flames upward
+          var px = x + Math.cos(a + Math.PI / 2) * rr * 0.8, py = y - 4 + Math.sin(a + Math.PI / 2) * rr * (Math.sin(a + Math.PI / 2) < 0 ? 1.35 : 0.8);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.globalAlpha = k * [0.28, 0.4, 0.6][layer];
+        ctx.fillStyle = ["#FFB300", "#FFD54A", "#FFF6C9"][layer];
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+      if (Math.random() < 0.6) sparks.push({ x: x + (Math.random() - 0.5) * 40, y: y + 10, vx: (Math.random() - 0.5) * 30, vy: -120 - Math.random() * 120, life: 0.5, color: "#FFE066" });
+    }
+
     function explodeShip() {
       gameSfx("explode");
       shake(13, 0.45);
@@ -575,6 +636,7 @@
       if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
       score = 0;
       scoreEl.textContent = 0;
+      powered = false; power = 0;
       ship.state = "dead";
       ship.timer = 1.1;
       ship.angle = 0;
@@ -888,6 +950,7 @@
       }
       ship.shield = Math.max(0, ship.shield - dt);
       ship.triple = Math.max(0, ship.triple - dt);
+      power = Math.max(0, power - dt);
       ship.hurt = Math.max(0, ship.hurt - dt);
 
       // Fires on its own, always
@@ -1592,6 +1655,7 @@
         ctx.globalCompositeOperation = "source-over";
       }
       if (art) drawLanding(art);
+      if (!window.ggWarping) drawPower(document.documentElement.getAttribute("data-theme") === "dark");
       if (!window.ggWarping) drawShip();
       if (!window.ggWarping) drawNap(!!art);
       if (art) drawBooms(art);
