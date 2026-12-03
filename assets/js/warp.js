@@ -43,32 +43,41 @@
     return { el: c, ctx: ctx };
   }
 
+  function sfx(name) { if (window.ggSound) window.ggSound.play(name); }
   var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
   var easeOutBack = function (x) { var c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
   var easeIn = function (x) { return x * x * x; };
 
-  // The blue portal: a glowing ring with a bright core and spinning arcs
-  function drawPortal(ctx, x, y, r, spin, dark) {
+  // The blue portal: a glowing ring with a bright core and spinning arcs.
+  // The secret (breach.js) uses a red one.
+  function drawPortal(ctx, x, y, r, spin, dark, red) {
     if (r <= 0.5) return;
     var g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, "rgba(235,250,255,0.95)");
-    g.addColorStop(0.35, "rgba(110,220,255,0.85)");
-    g.addColorStop(0.75, "rgba(39,90,230,0.75)");
-    g.addColorStop(1, "rgba(39,71,201,0)");
+    if (red) {
+      g.addColorStop(0, "rgba(255,235,235,0.95)");
+      g.addColorStop(0.35, "rgba(255,80,90,0.9)");
+      g.addColorStop(0.75, "rgba(170,0,25,0.8)");
+      g.addColorStop(1, "rgba(120,0,15,0)");
+    } else {
+      g.addColorStop(0, "rgba(235,250,255,0.95)");
+      g.addColorStop(0.35, "rgba(110,220,255,0.85)");
+      g.addColorStop(0.75, "rgba(39,90,230,0.75)");
+      g.addColorStop(1, "rgba(39,71,201,0)");
+    }
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.ellipse(x, y, r, r * 0.92, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.save();
-    ctx.shadowColor = "rgba(90,200,255,0.9)";
+    ctx.shadowColor = red ? "rgba(255,30,50,0.95)" : "rgba(90,200,255,0.9)";
     ctx.shadowBlur = 18;
     ctx.lineWidth = 3;
-    ctx.strokeStyle = dark ? "#8FE3FF" : "#2E7FE0";
+    ctx.strokeStyle = red ? "#FF3B4E" : dark ? "#8FE3FF" : "#2E7FE0";
     ctx.beginPath();
     ctx.ellipse(x, y, r, r * 0.92, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = "rgba(200,245,255,0.9)";
+    ctx.strokeStyle = red ? "rgba(255,210,210,0.9)" : "rgba(200,245,255,0.9)";
     for (var i = 0; i < 3; i++) {
       var a = spin + (i * Math.PI * 2) / 3;
       ctx.beginPath();
@@ -194,14 +203,38 @@
   }
 
   // The ship melting into (or out of) the light: a bright glow around it
-  function glowAt(ctx, x, y, r, alpha) {
+  function glowAt(ctx, x, y, r, alpha, red) {
     if (alpha <= 0) return;
     var g = ctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, "rgba(255,255,255," + alpha + ")");
-    g.addColorStop(0.4, "rgba(150,225,255," + alpha * 0.7 + ")");
-    g.addColorStop(1, "rgba(90,180,255,0)");
+    g.addColorStop(0.4, (red ? "rgba(255,90,100," : "rgba(150,225,255,") + alpha * 0.7 + ")");
+    g.addColorStop(1, red ? "rgba(200,0,30,0)" : "rgba(90,180,255,0)");
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  var scan = null;
+  function drawRealm(ctx, W, H, t) {
+    var bg = ctx.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, Math.hypot(W, H) * 0.6);
+    bg.addColorStop(0, "#3A0008");
+    bg.addColorStop(0.5, "#120003");
+    bg.addColorStop(1, "#050001");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    if (!scan) {
+      var c = document.createElement("canvas");
+      c.width = 4; c.height = 4;
+      var g = c.getContext("2d");
+      g.fillStyle = "rgba(0,0,0,0.45)";
+      g.fillRect(0, 0, 4, 2);
+      scan = ctx.createPattern(c, "repeat");
+    }
+    ctx.fillStyle = scan;
+    ctx.fillRect(0, 0, W, H);
+    for (var i = 0; i < 70; i++) { // static
+      ctx.fillStyle = Math.random() < 0.7 ? "rgba(255,40,60," + Math.random() * 0.35 + ")" : "rgba(255,230,230," + Math.random() * 0.25 + ")";
+      ctx.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 3, 1);
+    }
   }
 
   function drawTrail(ctx, C, trail) {
@@ -242,6 +275,7 @@
 
     var t0 = performance.now(), lastS = 0, done = false, prev = t0;
     var tunnel = makeTunnel(W, H);
+    var cues = [[0, "portalOpen"], [0.3, "fly"], [1.75, "enter"], [2.2, "hyper"], [2.45, "portalOpen"], [4.0, "enter"]];
     // 0-0.55s portal opens, 0.25-1.75s ship curves in, 1.9-2.2s the portal
     // swallows the screen, then hyperspace until the page changes
     // in hyperspace a second portal opens ahead and the ship curves into that one too
@@ -261,6 +295,7 @@
       var dt = Math.min(0.05, (now - prev) / 1000);
       prev = now;
       ctx.clearRect(0, 0, W, H);
+      while (cues.length && t >= cues[0][0]) sfx(cues.shift()[1]);
 
       // after the dive: only the ship, racing through hyperspace
       if (t >= 2.2) {
@@ -402,8 +437,16 @@
     root.classList.remove("warp-arriving");
     root.style.backgroundColor = "";
     if (!info || Date.now() - info.t > 4000 || calm) return;
+    comeOut(info);
+  }
+
+  // the ship bursts out of a portal at the top of the page (red after the secret)
+  function comeOut(info) {
+    var red = !!info.red;
     window.ggWarping = true; // the home page ship waits until this one lands
     var C = colours();
+    if (red) C.flame = "#FF3346";
+    var cues = red ? [[0, "redPortal"], [0.85, "arrive"]] : [[0.85, "arrive"]];
     var cv = makeCanvas(), ctx = cv.ctx;
     var W = innerWidth, H = innerHeight;
     var head = document.querySelector(".site-header");
@@ -418,6 +461,7 @@
       var dt = Math.min(0.05, (now - prev) / 1000);
       prev = now;
       ctx.clearRect(0, 0, W, H);
+      while (cues.length && t >= cues[0][0]) sfx(cues.shift()[1]);
 
       // 1. still racing through hyperspace for a moment
       // 2. the tunnel shrinks into a portal near the top of the page
@@ -430,13 +474,14 @@
         ctx.beginPath();
         ctx.arc(hx, hy, hole, 0, Math.PI * 2);
         ctx.clip();
-        drawHyperspace(ctx, C, tunnel, W, H, t, dt, H * 0.62 - 20, 0);
+        if (red) drawRealm(ctx, W, H, t);
+        else drawHyperspace(ctx, C, tunnel, W, H, t, dt, H * 0.62 - 20, 0);
         ctx.restore();
       }
       // stays open, pulsing, while the ship comes out, then closes behind it
       var shut = clamp((t - 2.0) / 0.4, 0, 1);
       var ringR = close < 1 ? hole : PR * (1 + Math.sin(t * 6) * 0.04) * (1 - easeIn(shut));
-      if (ringR > 1) drawPortal(ctx, hx, hy, Math.min(ringR, 110), t * 6, C.dark);
+      if (ringR > 1) drawPortal(ctx, hx, hy, Math.min(ringR, 110), t * 6, C.dark, red);
 
       // 3. the ship flies out of the light toward you, curving down the page
       var fly = clamp((t - 0.85) / 1.3, 0, 1);
@@ -469,16 +514,24 @@
         if (trail.length > 26) trail.shift();
         drawTrail(ctx, C, trail);
         drawShip(ctx, C, here.x, here.y, Math.atan2(next.y - here.y, next.x - here.x), depth, 1.2 - u * 0.5);
-        glowAt(ctx, here.x, here.y, 26, 0.6 * (1 - clamp(fly / 0.3, 0, 1))); // still glowing as it leaves the light
+        glowAt(ctx, here.x, here.y, 26, 0.6 * (1 - clamp(fly / 0.3, 0, 1)), red); // still glowing as it leaves the light
       }
 
       if (t < 2.45) { requestAnimationFrame(frame); return; }
       window.ggWarping = false;
       cv.el.remove();
+      if (info.done) info.done();
     }
     requestAnimationFrame(frame);
   }
   arrive();
+
+  // pieces the secret (breach.js) borrows
+  window.ggWarpKit = {
+    calm: calm, colours: colours, makeCanvas: makeCanvas, drawPortal: drawPortal, drawShip: drawShip,
+    drawTrail: drawTrail, glowAt: glowAt, spiralPath: spiralPath, drawRealm: drawRealm, comeOut: comeOut,
+    setBusy: function (b) { busy = b; }, isBusy: function () { return busy; }
+  };
 
   // Back button: the page comes back from cache mid-jump, so clean up
   window.addEventListener("pageshow", function (e) {

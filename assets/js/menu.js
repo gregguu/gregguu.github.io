@@ -99,8 +99,11 @@
     requestAnimationFrame(frame);
   }
 
+  function sfx(name) { if (window.ggSound) window.ggSound.play(name); }
+
   function showMenu() {
     dialog.showModal();
+    sfx("menuOpen");
     opener.setAttribute("aria-expanded", "true");
     root.classList.add("menu-open");
     if (calm) { dialog.classList.add("is-shown"); return; }
@@ -134,6 +137,7 @@
       ], { duration: 300, delay: i * 80, easing: "cubic-bezier(0.55, 0, 0.75, 0.2)", fill: "forwards" });
       anim.onfinish = function () {
         gulp();
+        sfx("tuck");
         left -= 1;
         if (left === 0) { busy = false; showMenu(); }
       };
@@ -144,6 +148,7 @@
   // shrink back into the button, then really close
   function close(quick) {
     if (!dialog.open || dialog.classList.contains("is-closing")) return;
+    if (!quick) sfx("menuClose");
     if (quick || calm) { dialog.classList.remove("is-shown"); dialog.close(); return; }
     dialog.classList.remove("is-shown", "is-opening");
     dialog.classList.add("is-closing");
@@ -212,6 +217,7 @@
   toggle.addEventListener("click", function () {
     try { localStorage.setItem(KEY, warpOn() ? "off" : "on"); } catch (e) { /* storage unavailable */ }
     render();
+    sfx(warpOn() ? "on" : "off");
   });
   render();
 })();

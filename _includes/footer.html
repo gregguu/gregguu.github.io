@@ -1,5 +1,6 @@
 <footer class="site-footer">
   <div class="wrap site-footer__inner">
-    <p class="colophon">Built with Jekyll and hosted on GitHub Pages. <a href="https://github.com/{{ site.github_username }}/{{ site.github_username }}.github.io">View the source for this site</a>.</p>
+    <p class="colophon">Built with Jekyll and hosted on GitHub Pages. <a href="https://github.com/{{ site.github_username }}/{{ site.github_username }}.github.io">View the source for this site</a>. <button class="secret" type="button" data-breach data-home="{{ '/' | relative_url }}" aria-label="Secret: run a command"><span aria-hidden="true">&gt;<span class="secret__cursor">_</span></span></button></p>
+    <p class="visually-hidden" role="status" data-breach-status></p>
   </div>
 </footer>

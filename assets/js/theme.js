@@ -36,6 +36,7 @@
     var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
     try { localStorage.setItem("theme", next); } catch (e) {}
     apply(next);
+    if (window.ggSound) window.ggSound.play(next === "dark" ? "off" : "on");
     // short buzz on phones, like the game does
     if (navigator.vibrate) navigator.vibrate(8);
   }

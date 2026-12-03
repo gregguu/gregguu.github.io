@@ -104,6 +104,11 @@
 
   // Scatter the project rocks: away from the name, the score, the hint and the
   // ship's lane, and not on top of each other. Falls back to the CSS spots.
+  // Sound: what you do makes noise; the autopilot playing by itself stays quiet
+  function sfx(name) { if (window.ggSound) window.ggSound.play(name); }
+  function yours() { return control === "player" || !!attack || performance.now() - lastInput < 6000; }
+  function gameSfx(name) { if (yours()) sfx(name); }
+
   // Where the ship rests: low on the field, and on phones just above the hint
   function shipHome() { return W < 760 ? H - 68 : H - 80; }
 
@@ -307,6 +312,7 @@
   }
 
   function smash(i, scored) {
+    if (scored) gameSfx("smash");
     var r = rocks[i];
     rocks.splice(i, 1);
     burst(r.x, r.y, C.edge, Math.round(r.r / 2));
@@ -333,6 +339,7 @@
   }
 
   function crack(p) {
+    sfx("crack");
     p.open = true;
     p.el.classList.add("is-open");
     focusCard(p);
@@ -388,6 +395,7 @@
   }
 
   function damageShip() {
+    gameSfx("damage");
     setHull(ship.hp - 1);
     ship.hurt = 1.2;
     shake(8, 0.3);
@@ -405,6 +413,7 @@
   }
 
   function explodeShip() {
+    gameSfx("explode");
     shake(13, 0.45);
     burst(ship.x, ship.y, C.shot, 46);
     burst(ship.x, ship.y, C.edge, 24);
@@ -462,6 +471,7 @@
       ship.y = ship.fromY + (shipHome() - ship.fromY) * e;
       if (k >= 1) {
         ship.state = "alive";
+        gameSfx("respawn");
       }
     } else if (ship.hp < HULL && !calm) {
       // a damaged ship trails smoke, and fire on its last hit
@@ -550,6 +560,7 @@
   }
 
   function touchdown(x, y) {
+    sfx("land");
     shake(3, 0.15);
     // a flat shockwave along the "ground" and a quick pulse around the ship
     rings.push({ x: x, y: y, r: 8, life: 0.55, max: 0.55, sy: 0.3, speed: 330, width: 2.5, color: C.shot });
@@ -647,6 +658,7 @@
       fireTimer = inPosition ? 0.08 : 0.22;
       muzzle = 0.05;
       var mine = control === "player" || !!inPosition;
+      if (mine) sfx("shoot");
       bullets.push({ x: ship.x, y: ship.y - 16, vx: 0, vy: -560, mine: mine });
       if (ship.triple > 0) {
         bullets.push({ x: ship.x - 6, y: ship.y - 12, vx: -120, vy: -540, mine: mine });
@@ -677,6 +689,7 @@
             p.hp -= 1;
             p.flash = 0.08;
             p.jitter = 0.12;
+            sfx("hit");
             burst(b.x, b.y, C.edge, 4);
             if (p.hp <= 0) crack(p);
             break;
@@ -720,6 +733,7 @@
       if (d.y > H + 20) { drops.splice(i, 1); continue; }
       if (alive && Math.hypot(ship.x - d.x, ship.y - d.y) < ship.r + 12) {
         if (d.type === "triple") ship.triple = 8; else ship.shield = 6;
+        gameSfx("power");
         burst(d.x, d.y, d.type === "triple" ? C.shot : C.shield, 12);
         drops.splice(i, 1);
       }
@@ -1025,6 +1039,16 @@
       });
     });
   }
+
+  // after the secret: put the ship back on its spot, ready to land
+  window.ggShipPark = function () {
+    if (!ship) return;
+    layout();
+    if (ship.state !== "alive" && ship.state !== "landing") { ship.state = "alive"; ship.angle = 0; ship.hurt = 0; }
+    attack = null;
+    ship.y = shipHome();
+    ship.x = clearSpot();
+  };
 
   // where the ship is on screen, so the warp jump can start from it
   window.ggShipPosition = function () {

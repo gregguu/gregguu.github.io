@@ -15,7 +15,7 @@
       var w = JSON.parse(sessionStorage.getItem("gg-warp"));
       if (w && Date.now() - w.t < 4000 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         document.documentElement.classList.add("warp-arriving");
-        document.documentElement.style.backgroundColor = dark ? "#060A18" : "#D6E3F8";
+        document.documentElement.style.backgroundColor = w.red ? "#120003" : dark ? "#060A18" : "#D6E3F8";
         setTimeout(function () {
           document.documentElement.classList.remove("warp-arriving");
           document.documentElement.style.backgroundColor = "";
