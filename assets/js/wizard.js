@@ -7,7 +7,9 @@
  *
  * The tips live in _data/wizard.yml: one entry per secret, a few ways of
  * saying each. He gives a different secret each time until he's told them
- * all, so adding a secret means adding an entry there, nothing here.
+ * all, so adding a secret means adding an entry there, nothing here. An
+ * entry with hours is only said then, and first (late at night he just
+ * tells you to go to bed).
  *
  * Only the ship you're flying can catch him, not the autopilot. Pixel art in
  * detailed graphics, flat shapes in simple. Not shown with reduced motion.
@@ -138,10 +140,15 @@
 
     // ---------- which secret he tells ----------
     function nextTip() {
-      var told = [];
+      var told = [], hour = new Date().getHours();
       try { told = JSON.parse(sessionStorage.getItem("gg-wizard") || "[]"); } catch (e) { told = []; }
-      var left = eggs.filter(function (e) { return told.indexOf(e.id) < 0; });
-      if (!left.length) { told = []; left = eggs.slice(); }
+      // some are only said at certain hours (the late-night one), and those come first
+      var now = eggs.filter(function (e) { return !e.hours || (hour >= e.hours[0] && hour < e.hours[1]); });
+      var left = now.filter(function (e) { return told.indexOf(e.id) < 0; });
+      var timed = left.filter(function (e) { return e.hours; });
+      if (timed.length) left = timed;
+      if (!left.length) { told = []; left = now.filter(function (e) { return !e.hours; }); }
+      if (!left.length) left = now;
       var egg = left[(Math.random() * left.length) | 0];
       told.push(egg.id);
       try { sessionStorage.setItem("gg-wizard", JSON.stringify(told)); } catch (e) { /* private mode */ }

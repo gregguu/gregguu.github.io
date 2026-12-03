@@ -47,6 +47,11 @@
     function pick(list, k) { return list.length ? list[k % list.length] : null; }
     var HULL = 3;
     var control = "auto", lastInput = 0, keys = {};
+    // Leave the game alone for a minute and the ship dozes off: it stops,
+    // stops shooting, tilts over and Zs float up. Rocks pass by it. Anything
+    // you do wakes it with a start.
+    var NAP_AFTER = 60, lastStir = performance.now();
+    var nap = { on: false, k: 0, zt: 0, zs: [], bang: 0 };
     // A click on an asteroid: the ship flies under it and shoots until it cracks
     var attack = null; // { p, fx, fy, tx, ty, t, dur, after }
     var pointer = { inside: false, x: 0, y: 0 };
@@ -63,7 +68,7 @@
       C = {
         ship: get("--game-ship"), shade: get("--game-ship-shade"), cockpit: get("--game-cockpit"),
         shot: get("--game-shot"), rock: get("--game-rock"), edge: get("--game-rock-edge"),
-        crack: get("--game-crack"), shield: get("--game-shield")
+        crack: get("--game-crack"), shield: get("--game-shield"), ink: get("--ink")
       };
     }
 
@@ -824,6 +829,16 @@
       for (var lf = landFx.length - 1; lf >= 0; lf--) { landFx[lf].t += dt; if (landFx[lf].t > 1.8) landFx.splice(lf, 1); }
       // while the warp ship is still flying in, this one holds still and holds fire
       var alive = ship.state === "alive" && !window.ggWarping;
+      var dozing = alive && !attack && !pending && performance.now() - lastStir > NAP_AFTER * 1000;
+      if (dozing && !nap.on) { nap.on = true; nap.zt = 1.2; }
+      else if (!dozing && nap.on) { nap.on = false; nap.bang = 0.8; sfx("blip"); } // awake!
+      nap.k += ((nap.on ? 1 : 0) - nap.k) * Math.min(1, dt * (nap.on ? 0.9 : 7));
+      nap.bang = Math.max(0, nap.bang - dt);
+      if (nap.on) {
+        nap.zt -= dt;
+        if (nap.zt <= 0) { nap.zt = 1.15; nap.zs.push({ x: ship.x + 12, y: ship.y - 20, t: 0, big: nap.zs.length % 2 }); }
+      }
+      for (var zi = nap.zs.length - 1; zi >= 0; zi--) { nap.zs[zi].t += dt; if (nap.zs[zi].t > 2.6) nap.zs.splice(zi, 1); }
       if (pending && alive && !attack) { var waiting = pending; pending = null; if (!waiting.open) startAttack(waiting); }
 
       if (attack) {
@@ -856,6 +871,9 @@
           ship.x += (tx / dist) * step;
           ship.y += (ty / dist) * step;
         }
+      } else if (nap.on) { // asleep: settles on its spot, rising and falling slowly
+        var rest = shipHome() + Math.sin(t * 0.8) * 3;
+        ship.y += (rest - ship.y) * Math.min(1, dt * 1.5);
       } else {
         var goal = autopilotTarget();
         var mx = goal - ship.x;
@@ -876,7 +894,7 @@
       fireTimer -= dt;
       var inPosition = attack && attack.t >= attack.dur && !attack.p.open && !attack.p.hidden && attack.p.cracking == null;
       if (attack && attack.beam && alive) updateBeam(attack, dt, inPosition);
-      if (fireTimer <= 0 && alive && (!attack || (inPosition && !attack.beam))) {
+      if (fireTimer <= 0 && alive && !nap.on && (!attack || (inPosition && !attack.beam))) {
         fireTimer = inPosition ? 0.08 : 0.22;
         muzzle = 0.05;
         var mine = control === "player" || !!inPosition;
@@ -890,7 +908,7 @@
 
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
-        if (rocks.length < 9) spawnRock();
+        if (rocks.length < 9 && !nap.on) spawnRock();
         spawnTimer = 0.9 + Math.random() * 0.8;
       }
 
@@ -940,7 +958,7 @@
           }
         }
         if (r.hp <= 0) { smash(i, true); continue; }
-        if (alive && Math.hypot(ship.x - r.x, ship.y - r.y) < r.r + ship.r * 0.75) {
+        if (alive && !nap.on && Math.hypot(ship.x - r.x, ship.y - r.y) < r.r + ship.r * 0.75) {
           if (ship.shield > 0) {
             smash(i, true);
           } else if (ship.hurt <= 0 && !attack) { // safe while flying to a clicked asteroid
@@ -1357,6 +1375,7 @@
       ctx.save();
       ctx.translate(s.x, s.y);
       if (s.angle) ctx.rotate(s.angle);
+      if (nap.k > 0.01) ctx.rotate(-0.32 * nap.k); // nodding off
       if (rs >= RS_BUILD0 && rs < RS_BUILT) { // simple graphics: scanned in from the bottom up
         var sk = (rs - RS_BUILD0) / (RS_BUILT - RS_BUILD0);
         ctx.beginPath(); ctx.rect(-30, 20 - 46 * sk, 60, 46 * sk + 4); ctx.clip();
@@ -1364,7 +1383,7 @@
       if (s.state === "burning") ctx.globalAlpha = 0.6 + Math.random() * 0.4;
       if (fancy()) {
         var art = window.ggArt, boost = s.state === "landing" && land ? 1 + 1.6 * Math.max(0, 1 - land.t / 0.7) : 1;
-        var fl = (calm ? 1 : 0.75 + Math.random() * 0.5) * boost;
+        var fl = (calm ? 1 : 0.75 + Math.random() * 0.5) * boost * (1 - 0.8 * nap.k);
         ctx.globalCompositeOperation = "lighter";
         var g = ctx.createRadialGradient(0, 22, 0, 0, 22, 10 * fl);
         g.addColorStop(0, "rgba(255,210,120,0.85)");
@@ -1395,7 +1414,7 @@
         ctx.beginPath(); ctx.arc(0, -20, 4, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 1;
       }
-      var flicker = calm ? 1 : 0.75 + Math.random() * 0.5;
+      var flicker = (calm ? 1 : 0.75 + Math.random() * 0.5) * (1 - 0.8 * nap.k);
       if (s.state === "landing" && land) flicker *= 1 + 1.6 * Math.max(0, 1 - land.t / 0.7);
       ctx.fillStyle = C.shot;
       ctx.beginPath(); ctx.moveTo(-5, 12); ctx.lineTo(0, 12 + 12 * flicker); ctx.lineTo(5, 12); ctx.closePath(); ctx.fill();
@@ -1442,6 +1461,32 @@
         ctx.fillRect(-4.5, -3, 2, 6); ctx.fillRect(-1, -4, 2, 8); ctx.fillRect(2.5, -3, 2, 6);
       } else {
         ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // the Zs over the sleeping ship (pixel letters in detailed graphics), and
+    // the "!" when it wakes up
+    var ZPIX = ["#####", "...#.", "..#..", ".#...", "#####"];
+    function drawNap(pixel) {
+      ctx.save();
+      ctx.fillStyle = C.ink || "#888";
+      nap.zs.forEach(function (z) {
+        var k = z.t / 2.6, x = z.x + Math.sin(z.t * 2.2) * 6 + z.t * 10, y = z.y - z.t * 26, sz = (z.big ? 1.3 : 1) * (0.7 + k * 0.6);
+        ctx.globalAlpha = Math.min(1, z.t * 3) * (1 - k);
+        if (pixel) {
+          var q = Math.max(1, Math.round(2 * sz));
+          for (var r = 0; r < 5; r++) for (var c = 0; c < 5; c++) if (ZPIX[r].charAt(c) === "#") ctx.fillRect(Math.round(x + c * q), Math.round(y + r * q), q, q);
+        } else {
+          ctx.font = "700 " + Math.round(12 * sz) + "px " + getComputedStyle(document.body).fontFamily;
+          ctx.fillText("z", x, y + 10 * sz);
+        }
+      });
+      if (nap.bang > 0) { // a start
+        ctx.globalAlpha = Math.min(1, nap.bang * 3);
+        var bx = ship.x + 14, by = ship.y - 40 - (0.8 - nap.bang) * 10;
+        if (pixel) { ctx.fillRect(Math.round(bx), Math.round(by), 4, 12); ctx.fillRect(Math.round(bx), Math.round(by + 15), 4, 4); }
+        else { ctx.font = "700 20px " + getComputedStyle(document.body).fontFamily; ctx.fillText("!", bx, by + 18); }
       }
       ctx.restore();
     }
@@ -1548,6 +1593,7 @@
       }
       if (art) drawLanding(art);
       if (!window.ggWarping) drawShip();
+      if (!window.ggWarping) drawNap(!!art);
       if (art) drawBooms(art);
       drawSpecial();
     }
@@ -1607,6 +1653,9 @@
       kick();
     });
     field.addEventListener("pointercancel", function () { tapStart = null; });
+
+    function stir() { lastStir = performance.now(); if (nap.on) kick(); }
+    ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "scroll"].forEach(function (type) { on(window, type, stir, { passive: true }); });
 
     var KEYMAP = { a: "left", A: "left", d: "right", D: "right", w: "up", W: "up", s: "down", S: "down" };
     function typing(el) {

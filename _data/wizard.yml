@@ -8,6 +8,9 @@
 # To add a secret: add an entry with a short id and one or more tips (he
 # picks one of them at random). Keep each tip to a sentence or two, he
 # types it out letter by letter.
+#
+# An entry can also have hours: [from, to] (24-hour clock, the visitor's
+# time). It's only said in those hours, and before anything else.
 
 - id: lost
   tips:
@@ -28,3 +31,23 @@
   tips:
     - "Flip day into night with the switch up top, and a spinning blade cuts the sky in two."
     - "The little sky switch in the corner hides a thrown star. Change the light and watch."
+
+- id: logo
+  tips:
+    - "Knock on the GG at the top five times, quickly, and watch it fall to pieces."
+    - "That little GG up in the corner is not as solid as it looks. Click it five times, fast."
+
+- id: console
+  tips:
+    - "Builders leave notes where only builders look. Open your browser's developer console."
+    - "Some words are hidden in the console. Press F12 and read."
+
+- id: nap
+  tips:
+    - "Leave the ship alone for a minute. Even pilots need sleep."
+    - "Stop flying for a while and your ship will nod off. Any key wakes it."
+
+- id: night
+  hours: [0, 5]
+  tips:
+    - "Go to sleep, young pilot."
