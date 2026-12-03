@@ -922,6 +922,19 @@
     function drawDrop(d) {
       var color = d.type === "triple" ? C.shot : C.shield;
       var pulse = calm ? 1 : 1 + Math.sin(d.t * 6) * 0.12;
+      if (fancy()) { // Detailed graphics: the pixel orb, with a soft glow that breathes
+        var art = window.ggArt, glow = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, 22 * pulse);
+        glow.addColorStop(0, d.type === "triple" ? "rgba(255,170,60,0.45)" : "rgba(90,200,255,0.45)");
+        glow.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.save();
+        if (document.documentElement.getAttribute("data-theme") === "dark") ctx.globalCompositeOperation = "lighter";
+        else ctx.globalAlpha = 0.6; // adding light to a light page would wash out
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(d.x, d.y, 22 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        art.draw(ctx, d.type === "triple" ? art.triple : art.shield, d.x, d.y + (calm ? 0 : Math.sin(d.t * 3) * 1.5), 24 * (1 + (pulse - 1) * 0.4), 0);
+        return;
+      }
       ctx.save();
       ctx.translate(d.x, d.y);
       ctx.strokeStyle = color;
