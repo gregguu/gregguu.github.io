@@ -568,6 +568,8 @@
     K.setBusy(true);
     window.ggWarping = true;
     root.classList.add("is-breach");
+    // the show ends on the home page: get it (and its game) ready now
+    if (!onHome() && window.ggPages && window.ggPages.on) window.ggPages.load(HOME).catch(function () {});
 
     var C = K.colours();
     C.flame = "#FF3346";
@@ -869,10 +871,19 @@
         if (window.ggShipPark) window.ggShipPark();
         K.comeOut({ red: false, done: function () { K.setBusy(false); running = false; } });
         requestAnimationFrame(function () { el.remove(); });
+      } else if (window.ggPages && window.ggPages.on) {
+        // swap the home page in behind the show, then come out over it
+        window.ggPages.go(HOME, { fallback: mark }).then(function () {
+          if (window.ggShipPark) window.ggShipPark();
+          K.comeOut({ red: false, handoff: el, done: function () { K.setBusy(false); running = false; } });
+        });
       } else {
-        try { sessionStorage.setItem("gg-warp", JSON.stringify({ t: Date.now() })); } catch (e) { /* storage unavailable */ }
+        mark();
         location.href = HOME;
       }
+    }
+    function mark() {
+      try { sessionStorage.setItem("gg-warp", JSON.stringify({ t: Date.now() })); } catch (e) { /* storage unavailable */ }
     }
     function skip(e) { e.preventDefault(); e.stopPropagation(); finish(); }
     function skipKey(e) { if (e.key === "Escape" || e.key === "Enter" || e.key === " ") skip(e); }
@@ -907,7 +918,9 @@
       document.removeEventListener("keydown", close, true);
       cv.el.remove();
       running = false;
-      if (!onHome()) location.href = HOME;
+      if (!onHome()) {
+        if (window.ggPages) window.ggPages.go(HOME); else location.href = HOME;
+      }
     }
     setTimeout(function () {
       document.addEventListener("click", close, true);

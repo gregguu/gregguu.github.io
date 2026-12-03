@@ -299,15 +299,28 @@
     var hsPath = null, hsTrail = [];
     var r0 = Math.hypot(sx - px, sy - py) || 1;
 
+    // The next page loads while the ship flies (pages.js), so it can be swapped
+    // in without a reload and the ship comes straight out on the other side.
+    var pages = window.ggPages, soft = !!(pages && pages.on && pages.swappable(href));
+    var ready = !soft, failed = false;
+    if (soft) pages.load(href).then(function () { ready = true; }, function () { failed = true; ready = true; });
+
+    function mark() {
+      try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now() })); } catch (e) { /* storage unavailable */ }
+    }
     function go() {
       if (done) return;
       done = true;
+      document.removeEventListener("click", skip, true);
       quiet();
-      try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now() })); } catch (e) { /* storage unavailable */ }
-      location.href = href;
+      if (!soft || failed) { mark(); location.href = href; return; }
+      pages.go(href, { fallback: mark }).then(function () {
+        comeOut({ handoff: cv.el, done: function () { busy = false; } });
+      });
     }
 
     function frame(now) {
+      if (done) return;
       var ms = now - t0, t = ms / 1000;
       var dt = Math.min(0.05, (now - prev) / 1000);
       prev = now;
@@ -345,7 +358,7 @@
           ctx.restore();
         }
         if (hit > 0) glowAt(ctx, hcx, hcy, 90 + 120 * hit, 0.9 * hit);
-        if (ms >= END) { go(); return; }
+        if (ms >= END && (ready || ms > END + 8000)) { go(); return; } // a slow connection: keep flying until the page is here
         requestAnimationFrame(frame);
         return;
       }
@@ -426,7 +439,8 @@
     }
     requestAnimationFrame(frame);
     // a second click skips the show
-    document.addEventListener("click", function skip(e) { e.preventDefault(); go(); }, { capture: true, once: true });
+    function skip(e) { e.preventDefault(); go(); }
+    document.addEventListener("click", skip, true);
   }
 
   function shouldWarp(e, a) {
@@ -451,7 +465,11 @@
 
   // used by the menu: warp from a link that has just been hidden
   window.ggWarpTo = function (href, box) {
-    if (calm || busy || animOff()) { location.href = href; return; }
+    if (busy) return;
+    if (calm || animOff()) {
+      if (window.ggPages) window.ggPages.go(href); else location.href = href;
+      return;
+    }
     jump(box, href);
   };
 
@@ -546,6 +564,9 @@
         drawShip(ctx, C, here.x, here.y, Math.atan2(next.y - here.y, next.x - here.x), depth, 1.2 - u * 0.5);
         glowAt(ctx, here.x, here.y, 26, 0.6 * (1 - clamp(fly / 0.3, 0, 1)), red); // still glowing as it leaves the light
       }
+
+      // the canvas it came from (the jump, or the secret) goes once this one is drawn
+      if (info.handoff) { info.handoff.remove(); info.handoff = null; }
 
       if (t < 2.45) { requestAnimationFrame(frame); return; }
       if (hum) hum.stop(0.2);

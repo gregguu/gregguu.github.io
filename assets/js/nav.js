@@ -76,6 +76,15 @@
     holdTimer = setTimeout(function () { held = null; update(); }, 900);
   });
 
+  // a new page swapped in (pages.js): follow it
+  document.addEventListener("pagechange", function () {
+    base = nav.querySelector("a[aria-current]");
+    projects = document.getElementById("projects");
+    held = null;
+    clearTimeout(holdTimer);
+    update();
+  });
+
   nav.classList.add("is-spying");
   window.addEventListener("scroll", request, { passive: true });
   window.addEventListener("resize", request);

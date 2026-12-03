@@ -2,9 +2,10 @@
  * Sound effects, made on the fly with the Web Audio API, so there are no
  * audio files to download. Other scripts call ggSound.play("name").
  *
- * Browsers only allow sound after the visitor clicks, taps or types, so
- * nothing plays before that. The Sound switch in the menu turns it all off,
- * and the choice is saved.
+ * Browsers only allow sound after the visitor clicks, taps or types on the
+ * page, so nothing plays before that. pages.js changes pages without
+ * reloading, so after the first click the sound keeps working from page to
+ * page. The Sound switch in the menu turns it all off, and the choice is saved.
  */
 (function () {
   "use strict";
@@ -20,8 +21,12 @@
   }
 
   // Make (or wake) the audio engine. Returns null when sound can't play yet.
+  var early = false; // allowed to start before a click (see the end of this file)
   function audio() {
     if (!enabled()) return null;
+    var act = navigator.userActivation;
+    var clicked = !act || act.hasBeenActive;
+    if (!ctx && !clicked && !early) return null; // no click yet: asking now only gets a warning
     if (!ctx) {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -38,10 +43,9 @@
       var d = noiseBuf.getChannelData(0);
       for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (ctx.state === "suspended") ctx.resume();
+    if (ctx.state === "suspended" && clicked) ctx.resume();
     if (ctx.state === "running") return ctx;
     // still waking up: only queue sounds that come straight from a click
-    var act = navigator.userActivation;
     return !act || act.isActive ? ctx : null;
   }
 
@@ -196,6 +200,13 @@
     },
     respawn: function () { arp([392, 523, 659, 784], 0.08, { a: 0.005, r: 0.2, vol: 0.06, type: "triangle" }); },
     power: function () { arp([880, 1320], 0.06, { a: 0.003, r: 0.15, vol: 0.07, type: "triangle" }); },
+    // a power-up appears: a soft rising shimmer, a little higher for triple shot
+    drop: function (o) {
+      var up = o.type === "triple" ? 1.26 : 1;
+      tone({ f: 520 * up, to: 1040 * up, slide: 0.16, a: 0.01, hold: 0.04, r: 0.18, vol: 0.05, vib: [7, 9] });
+      tone({ f: 1568 * up, at: 0.12, a: 0.003, r: 0.35, vol: 0.035 });
+      tone({ f: 2349 * up, at: 0.17, a: 0.003, r: 0.3, vol: 0.02 });
+    },
 
     // the secret
     alarm: function () {
@@ -263,7 +274,8 @@
   // menu sounds sit a little under the warp, and big moments (explosion, shatter) on top
   var LEVEL = {"tap": 9.74, "on": 1.56, "off": 1.53, "swish": 8.54, "pop": 2.54, "unpop": 2.48, "menuOpen": 1.56, "menuClose": 3.61, "portalOpen": 0.81, "enter": 1.21, "hyper": 0.92, "arrive": 1.38, "land": 0.86, "shoot": 2.24, "hit": 6.85, "smash": 2.78, "crack": 1.66, "damage": 0.95, "explode": 0.71, "respawn": 1.84, "power": 1.94, "alarm": 0.85, "redPortal": 0.88, "glitch": 2.54, "key": 3.53, "granted": 0.79, "laugh": 1.1, "whoosh": 2.61, "panic": 1.01, "worried": 0.94, "blip": 2.27, "aha": 1.97, "zap": 1.04, "shatter": 0.94, "success": 1.89, "sparkle": 1.64, "uturn": 1.02};
   LEVEL.suck = 1;
-  var GAP = { shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04, swish: 0.03, pop: 0.03, unpop: 0.03, blip: 0.05 };
+  LEVEL.drop = 1.05; // a little under the pickup sound
+  var GAP = { drop: 0.25, shoot: 0.07, key: 0.025, hit: 0.04, smash: 0.08, tuck: 0.04, swish: 0.03, pop: 0.03, unpop: 0.03, blip: 0.05 };
 
   function play(name, opt) {
     var fn = SOUNDS[name];
@@ -271,7 +283,7 @@
     var now = ctx.currentTime;
     if (last[name] !== undefined && now - last[name] < (GAP[name] || 0.03)) return;
     last[name] = now;
-    trim = LEVEL[name] || 1;
+    trim = (LEVEL[name] || 1) * (opt && opt.gain != null ? opt.gain : 1); // gain: quieter copies (the ship flying itself)
     try { fn(opt || {}); } catch (e) { /* a missing audio feature shouldn't break the page */ }
     trim = 1;
   }
@@ -281,7 +293,20 @@
   // "hum" / "humRed" is a portal humming while it's open.
   var SILENT = { set: function () {}, stop: function () {} };
   function loop(kind) {
-    if (!audio()) return SILENT;
+    if (audio()) return make(kind);
+    if (!ctx || ctx.state !== "suspended" || !enabled()) return SILENT;
+    // a page that just loaded: the engine is still starting, so join in once it runs
+    var real = null, stopped = false;
+    return {
+      set: function (o) {
+        if (stopped) return;
+        if (!real && ctx.state === "running") real = make(kind);
+        if (real) real.set(o);
+      },
+      stop: function (fade) { stopped = true; if (real) real.stop(fade); }
+    };
+  }
+  function make(kind) {
     try {
       var t = ctx.currentTime, out = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
       out.gain.value = 0.0001;
@@ -360,9 +385,24 @@
   });
 
   // wake the engine on the first click or key, so the first sound isn't lost
-  function wake() { if (enabled()) audio(); }
+  var HEARD = "gg-heard";
+  function wake() {
+    if (enabled()) audio();
+    try { sessionStorage.setItem(HEARD, "1"); } catch (e) { /* storage unavailable */ }
+  }
   document.addEventListener("pointerdown", wake, { capture: true });
   document.addEventListener("keydown", wake, { capture: true });
+
+  // After a reload, start right away if this browser will allow it (Chrome
+  // does when you clicked on the page before; Firefox and Safari wait for a click)
+  (function startEarly() {
+    if (!enabled()) return;
+    var policy = navigator.getAutoplayPolicy ? navigator.getAutoplayPolicy("audiocontext") : null;
+    var heard = false;
+    try { heard = sessionStorage.getItem(HEARD) === "1"; } catch (e) { heard = false; }
+    early = policy ? policy === "allowed" : heard;
+    if (early) audio();
+  })();
 
   sync();
   window.ggSound = { play: play, loop: loop, enabled: enabled, set: set };

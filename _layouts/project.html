@@ -25,7 +25,7 @@ layout: default
   <figure class="wrap project-cover">
     <div class="screen" data-tilt>
       {% if page.clip %}
-      <video class="screen__clip" src="{{ page.clip | relative_url }}" poster="{{ page.clip_poster | relative_url }}" autoplay muted loop playsinline aria-label="{{ page.cover_alt | escape }}"></video>
+      <video class="screen__clip" style="aspect-ratio: {{ page.clip_ratio | default: '3 / 2' }}" src="{{ page.clip | relative_url }}" poster="{{ page.clip_poster | relative_url }}" autoplay muted loop playsinline aria-label="{{ page.cover_alt | escape }}"></video>
       {% else %}
       <img class="zoomable" src="{{ page.cover | relative_url }}" alt="{{ page.cover_alt | escape }}" width="960" height="600">
       {% endif %}

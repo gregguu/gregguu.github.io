@@ -15,1153 +15,1187 @@
 (function () {
   "use strict";
 
-  var field = document.querySelector("[data-field]");
-  if (!field) return;
+  // Started by pages.js each time the home page is shown, and stopped when you leave it
+  function start() {
+    var field = document.querySelector("[data-field]");
+    if (!field) return null;
+    var dead = false, offs = [];
+    function on(target, type, fn, opt) {
+      target.addEventListener(type, fn, opt);
+      offs.push(function () { target.removeEventListener(type, fn, opt); });
+    }
 
-  var canvas = field.querySelector(".field__canvas");
-  var ctx = canvas.getContext("2d");
-  var scoreEl = field.querySelector("[data-score]");
-  var hullEl = field.querySelector("[data-hull]");
-  var bestEl = field.querySelector("[data-best]");
-  var hint = field.querySelector("[data-hint]");
-  var rockEls = Array.prototype.slice.call(field.querySelectorAll("[data-rock]"));
+    var canvas = field.querySelector(".field__canvas");
+    var ctx = canvas.getContext("2d");
+    var scoreEl = field.querySelector("[data-score]");
+    var hullEl = field.querySelector("[data-hull]");
+    var bestEl = field.querySelector("[data-best]");
+    var hint = field.querySelector("[data-hint]");
+    var rockEls = Array.prototype.slice.call(field.querySelectorAll("[data-rock]"));
 
-  var mq = function (q) { return window.matchMedia && window.matchMedia(q).matches; };
-  var calm = mq("(prefers-reduced-motion: reduce)");
+    var mq = function (q) { return window.matchMedia && window.matchMedia(q).matches; };
+    var calm = mq("(prefers-reduced-motion: reduce)");
 
-  var BEST_KEY = "gg-field-best";
+    var BEST_KEY = "gg-field-best";
 
-  var W = 0, H = 0, dpr = 1;
-  var C = {};
-  var ship, bullets = [], rocks = [], drops = [], sparks = [], chunks = [], projects = [];
-  var smoke = [], rings = [], glints = [], impacts = [], pending = null, smokeTimer = 0, land = null;
-  // Detailed graphics: pixel art from art.js; Simple: the drawn shapes below
-  function fancy() { return !!(window.ggArt && window.ggArt.detailed()); }
-  function pick(list, k) { return list.length ? list[k % list.length] : null; }
-  var HULL = 3;
-  var control = "auto", lastInput = 0, keys = {};
-  // A click on an asteroid: the ship flies under it and shoots until it cracks
-  var attack = null; // { p, fx, fy, tx, ty, t, dur, after }
-  var pointer = { inside: false, x: 0, y: 0 };
-  var score = 0, best = 0, t = 0;
-  var fireTimer = 0, spawnTimer = 1, shakeTime = 0, shakeMag = 0, muzzle = 0;
-  var raf = 0, last = 0, visible = true, hintFaded = false;
+    var W = 0, H = 0, dpr = 1;
+    var C = {};
+    var ship, bullets = [], rocks = [], drops = [], sparks = [], chunks = [], projects = [];
+    var smoke = [], rings = [], glints = [], impacts = [], pending = null, smokeTimer = 0, land = null;
+    // Detailed graphics: pixel art from art.js; Simple: the drawn shapes below
+    function fancy() { return !!(window.ggArt && window.ggArt.detailed()); }
+    function pick(list, k) { return list.length ? list[k % list.length] : null; }
+    var HULL = 3;
+    var control = "auto", lastInput = 0, keys = {};
+    // A click on an asteroid: the ship flies under it and shoots until it cracks
+    var attack = null; // { p, fx, fy, tx, ty, t, dur, after }
+    var pointer = { inside: false, x: 0, y: 0 };
+    var score = 0, best = 0, t = 0;
+    var fireTimer = 0, spawnTimer = 1, shakeTime = 0, shakeMag = 0, muzzle = 0;
+    var raf = 0, last = 0, visible = true, hintFaded = false;
 
-  try { best = parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { best = 0; }
-  bestEl.textContent = best;
+    try { best = parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { best = 0; }
+    bestEl.textContent = best;
 
-  function readColours() {
-    var css = getComputedStyle(document.documentElement);
-    var get = function (n) { return css.getPropertyValue(n).trim(); };
-    C = {
-      ship: get("--game-ship"), shade: get("--game-ship-shade"), cockpit: get("--game-cockpit"),
-      shot: get("--game-shot"), rock: get("--game-rock"), edge: get("--game-rock-edge"),
-      crack: get("--game-crack"), shield: get("--game-shield")
-    };
-  }
-
-  // A rock outline: a ring of points at slightly random distances
-  function outline(n, rand) {
-    var pts = [];
-    for (var i = 0; i < n; i++) pts.push(0.74 + rand() * 0.3);
-    return pts;
-  }
-
-  // Same shapes every visit for the big rocks, so the page looks the same
-  function seeded(seed) {
-    return function () {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
-    };
-  }
-
-  function setupProjects() {
-    projects = rockEls.map(function (el, i) {
-      var rand = seeded(97 + i * 131);
-      var cracks = [];
-      for (var k = 0; k < 6; k++) {
-        var a = (k / 6) * Math.PI * 2 + rand() * 0.8;
-        var line = [[0, 0]];
-        var d = 0;
-        while (d < 0.85) {
-          d += 0.2 + rand() * 0.2;
-          a += (rand() - 0.5) * 0.7;
-          line.push([Math.cos(a) * d, Math.sin(a) * d]);
-        }
-        cracks.push(line);
-      }
-      var p = {
-        el: el, key: el.getAttribute("data-rock"),
-        x: 0, y: 0, r: 0, hp: 6, maxHp: 6, flash: 0, jitter: 0,
-        rot: rand() * Math.PI * 2, spin: (rand() - 0.5) * 0.12,
-        points: outline(13, rand), cracks: cracks, open: false, art: i,
-        // where it sits, as a share of the field, and how it drifts around that spot
-        fx: null, fy: null, bx: 0, by: 0, ox: 0, oy: 0,
-        ax: 8 + Math.random() * 10, ay: 6 + Math.random() * 8,
-        wx: 0.25 + Math.random() * 0.25, wy: 0.2 + Math.random() * 0.25,
-        px: Math.random() * 6.3, py: Math.random() * 6.3
+    function readColours() {
+      var css = getComputedStyle(document.documentElement);
+      var get = function (n) { return css.getPropertyValue(n).trim(); };
+      C = {
+        ship: get("--game-ship"), shade: get("--game-ship-shade"), cockpit: get("--game-cockpit"),
+        shot: get("--game-shot"), rock: get("--game-rock"), edge: get("--game-rock-edge"),
+        crack: get("--game-crack"), shield: get("--game-shield")
       };
-      return p;
-    });
-  }
-
-  // Scatter the project rocks: away from the name, the score, the hint and the
-  // ship's lane, and not on top of each other. Falls back to the CSS spots.
-  // Sound: what you do makes noise; the autopilot playing by itself stays quiet
-  function sfx(name) { if (window.ggSound) window.ggSound.play(name); }
-  function yours() { return control === "player" || !!attack || performance.now() - lastInput < 6000; }
-  function gameSfx(name) { if (yours()) sfx(name); }
-
-  // Where the ship rests: low on the field, and on phones just above the hint
-  function shipHome() { return W < 760 ? H - 68 : H - 80; }
-
-  // the spot nearest the middle of the ship's lane that no rock or name tag covers
-  function clearSpot() {
-    var rect = field.getBoundingClientRect(), y = shipHome();
-    var boxes = projects.map(function (p) {
-      var a = p.el.getBoundingClientRect(), n = p.el.querySelector(".rock__name").getBoundingClientRect();
-      return { l: Math.min(a.left, n.left) - rect.left - 18, r: Math.max(a.right, n.right) - rect.left + 18,
-        t: a.top - rect.top - 18, b: Math.max(a.bottom, n.bottom) - rect.top + 18 };
-    });
-    for (var k = 0; k <= 16; k++) {
-      var off = Math.ceil(k / 2) * W * 0.05 * (k % 2 ? -1 : 1);
-      var x = W / 2 + off;
-      if (x < 40 || x > W - 40) continue;
-      var free = boxes.every(function (b) { return x + 26 < b.l || x - 26 > b.r || y + 30 < b.t || y - 34 > b.b; });
-      if (free) return x;
-    }
-    return W / 2;
-  }
-
-  function placeRocks(rect) {
-    var w = rect.width, h = rect.height;
-    var keepOut = [];
-    function avoid(sel, pad) {
-      var el = field.querySelector(sel);
-      if (!el) return;
-      var r = el.getBoundingClientRect();
-      if (!r.width) return;
-      keepOut.push({ l: r.left - rect.left - pad, t: r.top - rect.top - pad, r: r.right - rect.left + pad, b: r.bottom - rect.top + pad });
-    }
-    var introPad = rect.width < 760 ? 14 : 28;
-    avoid(".field__name", introPad);
-    avoid(".field__line", introPad);
-    avoid(".field__hud", 16);
-    avoid(".field__hint", 12);
-
-    var size = projects[0].el.offsetWidth;
-    var narrow = w < 760;
-    var halfW = Math.max(size / 2, narrow ? 68 : 108);
-    var label = narrow ? 64 : 58; // the name tag under the rock wraps to more lines on phones
-    var minX = narrow ? 80 : 130, maxX = w - minX;
-    var minY = size / 2 + 20, maxY = h - (narrow ? 150 : 120) - size / 2 - label;
-    function boxAt(x, y) { return { l: x - halfW, t: y - size / 2, r: x + halfW, b: y + size / 2 + label }; }
-    function hits(a, b, pad) { return a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad; }
-
-    // Phones: the whole game has to fit on one screen, so rocks zigzag down
-    // the space between the intro and the score, sized to whatever room there is.
-    // Rows alternate sides, so a rock only has to clear the one two rows up.
-    if (narrow) {
-      var top = 0, bottom = h;
-      keepOut.forEach(function (k) { if (k.t < h * 0.5) top = Math.max(top, k.b); else bottom = Math.min(bottom, k.t); });
-      top += 4;
-      // give the ship its own lane above the hint when the screen is tall enough
-      var lane = Math.min(bottom, h - 68 - 13 - 12);
-      var avail = lane - top;
-      var steps = Math.max(1, projects.length - 1);
-      var gap = 14; // room for the gentle drift
-      function tagHeight() {
-        var most = 0;
-        projects.forEach(function (p) { most = Math.max(most, p.el.querySelector(".rock__name").offsetHeight); });
-        return most + 6;
-      }
-      function fitSize(tag) {
-        var room = steps >= 2 ? (2 * avail - gap * steps) / (steps + 2) : avail;
-        return Math.min(82, Math.floor(room - tag));
-      }
-      field.classList.remove("field--tight");
-      var tag = tagHeight();
-      var rs = fitSize(tag);
-      if (rs < 58) { // short screen: drop the taglines under the names (the card still shows them)
-        field.classList.add("field--tight");
-        tag = tagHeight();
-        rs = fitSize(tag);
-      }
-      if (rs < 56 && lane < bottom) { // very short screen: let the bottom row share the ship's lane
-        avail = bottom - top;
-        rs = fitSize(tag);
-      }
-      rs = Math.max(48, rs);
-      field.style.setProperty("--rock-size", rs + "px");
-      var step = Math.max(0, (avail - rs - tag) / steps);
-      var slack = Math.max(0, Math.min(10, (2 * step - rs - tag - gap) / 2));
-      var order = projects.slice().sort(function () { return Math.random() - 0.5; });
-      var leftFirst = Math.random() < 0.5;
-      order.forEach(function (p, i) {
-        var left = (i % 2 === 0) === leftFirst;
-        var x = (left ? 0.28 : 0.72) * w + (Math.random() - 0.5) * 20;
-        var y = top + rs / 2 + i * step + (Math.random() - 0.5) * slack;
-        p.fx = x / w;
-        p.fy = y / h;
-      });
-      return;
     }
 
-    // short screens: if no layout fits, try slightly smaller rocks before giving up
-    var sizes = [150, 132, 116, 104, 94, 86];
-    for (var si = 0; si < sizes.length; si++) {
-      if (si > 0) {
-        field.style.setProperty("--rock-size", sizes[si] + "px");
-        size = projects[0].el.offsetWidth;
-        halfW = Math.max(size / 2, 108);
-        minY = size / 2 + 20;
-        maxY = h - 120 - size / 2 - label;
-      }
-      if (tryScatter()) return;
+    // A rock outline: a ring of points at slightly random distances
+    function outline(n, rand) {
+      var pts = [];
+      for (var i = 0; i < n; i++) pts.push(0.74 + rand() * 0.3);
+      return pts;
     }
-    field.style.removeProperty("--rock-size");
-    function tryScatter() {
-    for (var attempt = 0; attempt < 40; attempt++) {
-      var placed = [], ok = true;
-      for (var i = 0; i < projects.length && ok; i++) {
-        var found = null;
-        for (var tries = 0; tries < 250 && !found; tries++) {
-          var x = minX + Math.random() * (maxX - minX);
-          var y = minY + Math.random() * (maxY - minY);
-          var b = boxAt(x, y);
-          var clash = keepOut.some(function (k) { return hits(b, k, 0); }) ||
-            placed.some(function (q) { return hits(b, q.box, 22); });
-          if (!clash) found = { x: x, y: y, box: b };
+
+    // Same shapes every visit for the big rocks, so the page looks the same
+    function seeded(seed) {
+      return function () {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+    }
+
+    function setupProjects() {
+      projects = rockEls.map(function (el, i) {
+        var rand = seeded(97 + i * 131);
+        var cracks = [];
+        for (var k = 0; k < 6; k++) {
+          var a = (k / 6) * Math.PI * 2 + rand() * 0.8;
+          var line = [[0, 0]];
+          var d = 0;
+          while (d < 0.85) {
+            d += 0.2 + rand() * 0.2;
+            a += (rand() - 0.5) * 0.7;
+            line.push([Math.cos(a) * d, Math.sin(a) * d]);
+          }
+          cracks.push(line);
         }
-        if (found) placed.push(found); else ok = false;
-      }
-      if (ok) {
-        placed.forEach(function (q, i) { projects[i].fx = q.x / w; projects[i].fy = q.y / h; });
-        return true;
-      }
-    }
-    return false;
-    }
-    // no room for a random layout: use the spots written in the page
-    projects.forEach(function (p) {
-      var r = p.el.getBoundingClientRect();
-      p.fx = (r.left - rect.left + r.width / 2) / w;
-      p.fy = (r.top - rect.top + r.height / 2) / h;
-    });
-  }
-
-  function layout() {
-    var rect = field.getBoundingClientRect();
-    W = rect.width;
-    H = rect.height;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-    if (projects.length && projects[0].fx === null) placeRocks(rect);
-    projects.forEach(function (p) {
-      p.bx = p.fx * W;
-      p.by = p.fy * H;
-      p.el.style.left = p.bx + "px";
-      p.el.style.top = p.by + "px";
-      p.r = p.el.offsetWidth * 0.42;
-      p.x = p.bx + p.ox;
-      p.y = p.by + p.oy;
-    });
-    if (!ship) {
-      ship = { x: W * 0.5, y: shipHome(), r: 13, shield: 0, triple: 0, hurt: 0,
-        hp: HULL, state: "alive", timer: 0, angle: 0, vx: 0, vy: 0, spin: 0, fromY: 0 };
-    }
-    ship.x = Math.min(Math.max(ship.x, 20), W - 20);
-    ship.y = Math.min(Math.max(ship.y, H * 0.12), H - 30);
-    draw();
-  }
-
-  // ---------- Feedback ----------
-  function shake(mag, time) {
-    if (calm) return;
-    if (mag >= shakeMag || shakeTime <= 0) { shakeMag = mag; shakeTime = time; }
-  }
-
-  function burst(x, y, color, count) {
-    for (var i = 0; i < count; i++) {
-      var a = Math.random() * Math.PI * 2;
-      var s = 40 + Math.random() * 170;
-      sparks.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.4, color: color });
-    }
-  }
-
-  function addScore(n) {
-    score = Math.max(0, score + n);
-    scoreEl.textContent = score;
-    scoreEl.classList.remove("is-bumped");
-    void scoreEl.offsetWidth;
-    scoreEl.classList.add("is-bumped");
-    if (score > best) {
-      best = score;
-      bestEl.textContent = best;
-      try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* storage unavailable */ }
-    }
-  }
-
-  // ---------- Small rocks ----------
-  function spawnRock() {
-    var r = Math.random() < 0.3 ? 24 + Math.random() * 6 : 11 + Math.random() * 8;
-    rocks.push({
-      x: r + Math.random() * (W - r * 2), y: -r - 4, r: r,
-      vx: (Math.random() - 0.5) * 40, vy: 45 + Math.random() * 55,
-      hp: r > 22 ? 3 : r > 15 ? 2 : 1, rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 1.6,
-      points: outline(10, Math.random), flash: 0, art: Math.floor(Math.random() * 64)
-    });
-  }
-
-  function smash(i, scored) {
-    if (scored) gameSfx("smash");
-    var r = rocks[i];
-    rocks.splice(i, 1);
-    burst(r.x, r.y, C.edge, Math.round(r.r / 2));
-    if (r.r > 22) {
-      shake(3, 0.12);
-      rocks.push({ x: r.x - 6, y: r.y, r: r.r * 0.55, vx: -60, vy: r.vy, hp: 1, rot: 0, spin: 1.2, points: outline(9, Math.random), flash: 0, art: Math.floor(Math.random() * 64) });
-      rocks.push({ x: r.x + 6, y: r.y, r: r.r * 0.55, vx: 60, vy: r.vy, hp: 1, rot: 0, spin: -1.2, points: outline(9, Math.random), flash: 0, art: Math.floor(Math.random() * 64) });
-    }
-    if (scored) addScore(r.r > 22 ? 3 : r.r > 15 ? 2 : 1);
-    if (scored && Math.random() < (r.r > 22 ? 0.3 : 0.06)) {
-      drops.push({ x: r.x, y: r.y, t: 0, type: Math.random() < 0.6 ? "triple" : "shield" });
-    }
-  }
-
-  // ---------- Project rocks ----------
-  // the newest open card is big and on top; the others shrink to tags
-  var zTop = 10;
-  function focusCard(p) {
-    projects.forEach(function (q) {
-      if (q !== p && q.open) q.el.classList.add("is-compact");
-    });
-    p.el.classList.remove("is-compact");
-    p.el.style.zIndex = ++zTop;
-  }
-
-  function crack(p) {
-    sfx("crack");
-    p.open = true;
-    p.el.classList.add("is-open");
-    focusCard(p);
-    shake(7, 0.25);
-    addScore(10);
-    burst(p.x, p.y, C.shot, 26);
-    for (var i = 0; i < 9; i++) {
-      var a = (i / 9) * Math.PI * 2 + Math.random() * 0.4;
-      var s = 90 + Math.random() * 120;
-      chunks.push({
-        x: p.x + Math.cos(a) * p.r * 0.4, y: p.y + Math.sin(a) * p.r * 0.4,
-        vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: p.r * (0.22 + Math.random() * 0.14),
-        rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 6, life: 0.9, points: outline(7, Math.random),
-        art: Math.floor(Math.random() * 64)
+        var p = {
+          el: el, key: el.getAttribute("data-rock"),
+          x: 0, y: 0, r: 0, hp: 6, maxHp: 6, flash: 0, jitter: 0,
+          rot: rand() * Math.PI * 2, spin: (rand() - 0.5) * 0.12,
+          points: outline(13, rand), cracks: cracks, open: false, art: i,
+          // where it sits, as a share of the field, and how it drifts around that spot
+          fx: null, fy: null, bx: 0, by: 0, ox: 0, oy: 0,
+          ax: 8 + Math.random() * 10, ay: 6 + Math.random() * 8,
+          wx: 0.25 + Math.random() * 0.25, wy: 0.2 + Math.random() * 0.25,
+          px: Math.random() * 6.3, py: Math.random() * 6.3
+        };
+        return p;
       });
     }
-    var clip = p.el.querySelector("video[data-clip]");
-    if (clip) {
-      if (!clip.src) clip.src = clip.getAttribute("data-clip");
-      if (!calm) { var pr = clip.play(); if (pr && pr.catch) pr.catch(function () {}); }
+
+    // Scatter the project rocks: away from the name, the score, the hint and the
+    // ship's lane, and not on top of each other. Falls back to the CSS spots.
+    // Sound: what you do makes noise; the autopilot playing by itself stays quiet
+    function sfx(name, opt) { if (window.ggSound) window.ggSound.play(name, opt); }
+    function yours() { return control === "player" || !!attack || performance.now() - lastInput < 6000; }
+    // Your own play is full volume. When the ship flies itself the game keeps
+    // going quietly in the background instead of going silent.
+    var AUTO = 0.35;
+    function gameSfx(name, opt) {
+      opt = opt || {};
+      if (!yours()) opt.gain = AUTO;
+      sfx(name, opt);
     }
-    // keep the card on screen when the rock sits near an edge
-    var half = p.el.querySelector(".rock__card").offsetWidth / 2;
-    var shift = 0;
-    if (p.x - half < 12) shift = 12 + half - p.x;
-    else if (p.x + half > W - 12) shift = W - 12 - half - p.x;
-    p.el.style.setProperty("--shift", Math.round(shift) + "px");
-    var halfH = p.el.querySelector(".rock__card").offsetHeight / 2;
-    var shiftY = 0;
-    if (p.y - halfH < 10) shiftY = 10 + halfH - p.y;
-    else if (p.y + halfH > H - 10) shiftY = H - 10 - halfH - p.y;
-    p.el.style.setProperty("--shift-y", Math.round(shiftY) + "px");
-  }
 
-  // ---------- Autopilot ----------
-  function autopilotTarget() {
-    var best = null, bestScore = Infinity;
-    for (var i = 0; i < rocks.length; i++) {
-      var r = rocks[i];
-      if (r.y < 0 || r.y > ship.y - 40) continue;
-      var s = Math.abs(r.x - ship.x) + (ship.y - r.y) * 0.4;
-      if (s < bestScore) { bestScore = s; best = r; }
-    }
-    for (i = 0; i < drops.length; i++) {
-      if (drops[i].y > H * 0.4) return drops[i].x;
-    }
-    return best ? best.x : W * 0.5 + Math.sin(t * 0.6) * W * 0.3;
-  }
+    // Where the ship rests: low on the field, and on phones just above the hint
+    function shipHome() { return W < 760 ? H - 68 : H - 80; }
 
-  // ---------- Damage, burning, explosion, respawn ----------
-  function setHull(n) {
-    ship.hp = n;
-    if (hullEl) hullEl.textContent = n;
-  }
-
-  function damageShip() {
-    gameSfx("damage");
-    setHull(ship.hp - 1);
-    ship.hurt = 1.2;
-    shake(8, 0.3);
-    burst(ship.x, ship.y, C.shot, 18);
-    if (navigator.vibrate) navigator.vibrate(40);
-    if (ship.hp <= 0) {
-      // out of hull: catch fire and spin out
-      ship.state = "burning";
-      ship.timer = 0.95;
-      ship.vx = (Math.random() - 0.5) * 80;
-      ship.vy = -20;
-      ship.spin = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3);
-      ship.hurt = 0;
-    }
-  }
-
-  function explodeShip() {
-    gameSfx("explode");
-    shake(13, 0.45);
-    burst(ship.x, ship.y, C.shot, 46);
-    burst(ship.x, ship.y, C.edge, 24);
-    rings.push({ x: ship.x, y: ship.y, r: 6, life: 0.6 });
-    for (var i = 0; i < 14; i++) puff(ship.x, ship.y, "smoke", 1.4);
-    if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
-    score = 0;
-    scoreEl.textContent = 0;
-    ship.state = "dead";
-    ship.timer = 1.1;
-    ship.angle = 0;
-    ship.shield = 0;
-    ship.triple = 0;
-  }
-
-  function respawnShip() {
-    ship.state = "respawn";
-    ship.timer = 0;
-    ship.x = W * 0.5;
-    ship.fromY = H + 50;
-    ship.y = ship.fromY;
-    ship.hurt = 2.4; // blinks, and can't be hit, while it settles in
-    setHull(HULL);
-  }
-
-  function puff(x, y, kind, power) {
-    var a = Math.random() * Math.PI * 2, sp = (kind === "fire" ? 30 : 18) * (power || 1);
-    smoke.push({
-      x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 8,
-      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (kind === "fire" ? 10 : 25),
-      life: kind === "fire" ? 0.35 : 0.9 + Math.random() * 0.5, max: 0,
-      size: kind === "fire" ? 3 + Math.random() * 3 : 4 + Math.random() * 4, kind: kind
-    });
-    smoke[smoke.length - 1].max = smoke[smoke.length - 1].life;
-  }
-
-  function updateShipLife(dt) {
-    if (ship.state === "burning") {
-      ship.x += ship.vx * dt;
-      ship.y += ship.vy * dt;
-      ship.vy += 90 * dt;
-      ship.angle += ship.spin * dt;
-      if (!calm) { puff(ship.x, ship.y, "fire", 1); puff(ship.x, ship.y, "fire", 1); puff(ship.x, ship.y, "smoke", 1); }
-      ship.timer -= dt;
-      if (ship.timer <= 0) explodeShip();
-    } else if (ship.state === "dead") {
-      ship.timer -= dt;
-      if (ship.timer <= 0) respawnShip();
-    } else if (ship.state === "landing") {
-      updateLanding(dt);
-    } else if (ship.state === "respawn") {
-      ship.timer += dt;
-      var k = Math.min(1, ship.timer / 0.8);
-      var c = 1.7, e = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); // ease out with a small overshoot
-      ship.y = ship.fromY + (shipHome() - ship.fromY) * e;
-      if (k >= 1) {
-        ship.state = "alive";
-        gameSfx("respawn");
+    // the spot nearest the middle of the ship's lane that no rock or name tag covers
+    function clearSpot() {
+      var rect = field.getBoundingClientRect(), y = shipHome();
+      var boxes = projects.map(function (p) {
+        var a = p.el.getBoundingClientRect(), n = p.el.querySelector(".rock__name").getBoundingClientRect();
+        return { l: Math.min(a.left, n.left) - rect.left - 18, r: Math.max(a.right, n.right) - rect.left + 18,
+          t: a.top - rect.top - 18, b: Math.max(a.bottom, n.bottom) - rect.top + 18 };
+      });
+      for (var k = 0; k <= 16; k++) {
+        var off = Math.ceil(k / 2) * W * 0.05 * (k % 2 ? -1 : 1);
+        var x = W / 2 + off;
+        if (x < 40 || x > W - 40) continue;
+        var free = boxes.every(function (b) { return x + 26 < b.l || x - 26 > b.r || y + 30 < b.t || y - 34 > b.b; });
+        if (free) return x;
       }
-    } else if (ship.hp < HULL && !calm) {
-      // a damaged ship trails smoke, and fire on its last hit
-      smokeTimer -= dt;
-      if (smokeTimer <= 0) {
-        smokeTimer = ship.hp === 1 ? 0.04 : 0.09;
-        puff(ship.x + 8, ship.y + 6, "smoke", 0.6);
-        if (ship.hp === 1) puff(ship.x + 8, ship.y + 4, "fire", 0.5);
+      return W / 2;
+    }
+
+    function placeRocks(rect) {
+      var w = rect.width, h = rect.height;
+      var keepOut = [];
+      function avoid(sel, pad) {
+        var el = field.querySelector(sel);
+        if (!el) return;
+        var r = el.getBoundingClientRect();
+        if (!r.width) return;
+        keepOut.push({ l: r.left - rect.left - pad, t: r.top - rect.top - pad, r: r.right - rect.left + pad, b: r.bottom - rect.top + pad });
       }
-    }
-    for (var i = smoke.length - 1; i >= 0; i--) {
-      var m = smoke[i];
-      m.x += m.vx * dt; m.y += m.vy * dt;
-      m.vx *= 0.97; m.vy *= 0.97;
-      m.life -= dt;
-      if (m.kind === "smoke") m.size += 10 * dt;
-      if (m.life <= 0) smoke.splice(i, 1);
-    }
-    for (i = rings.length - 1; i >= 0; i--) {
-      rings[i].r += (rings[i].speed || 260) * dt;
-      rings[i].life -= dt;
-      if (rings[i].life <= 0) rings.splice(i, 1);
-    }
-    for (i = glints.length - 1; i >= 0; i--) {
-      glints[i].y += glints[i].vy * dt;
-      glints[i].life -= dt;
-      if (glints[i].life <= 0) glints.splice(i, 1);
-    }
-  }
+      var introPad = rect.width < 760 ? 14 : 28;
+      avoid(".field__name", introPad);
+      avoid(".field__line", introPad);
+      avoid(".field__hud", 16);
+      avoid(".field__hint", 12);
 
-  // ---------- Landing after a warp jump ----------
-  // warp.js flies the ship out of the portal and hands it over here. It comes
-  // in fast, fires its thrusters to brake, swings round to face up with a
-  // little wobble, and touches down in a puff of dust. No shooting until then.
-  window.ggShipLand = function (v) {
-    if (!ship || calm) return false;
-    var rect = field.getBoundingClientRect();
-    var a = v.angle + Math.PI / 2; // warp angles point along the flight; here 0 is nose up
-    a = Math.atan2(Math.sin(a), Math.cos(a));
-    var speed = Math.hypot(v.vx, v.vy), cap = 460, f = speed > cap ? cap / speed : 1;
-    ship.state = "landing";
-    ship.angle = a;
-    ship.hurt = 0;
-    land = { t: 0, hx: ship.x, hy: ship.y, ox: v.x - rect.left - ship.x, oy: v.y - rect.top - ship.y,
-      vx: v.vx * f, vy: v.vy * f, a: a, va: 0, touched: false, exhaust: 0 };
-    ship.x = land.hx + land.ox;
-    ship.y = land.hy + land.oy;
-    bullets.length = 0;
-    burst(ship.x, ship.y, C.cockpit, 10);
-    window.ggWarping = false;
-    kick();
-    return true;
-  };
+      var size = projects[0].el.offsetWidth;
+      var narrow = w < 760;
+      var halfW = Math.max(size / 2, narrow ? 68 : 108);
+      var label = narrow ? 64 : 58; // the name tag under the rock wraps to more lines on phones
+      var minX = narrow ? 80 : 130, maxX = w - minX;
+      var minY = size / 2 + 20, maxY = h - (narrow ? 150 : 120) - size / 2 - label;
+      function boxAt(x, y) { return { l: x - halfW, t: y - size / 2, r: x + halfW, b: y + size / 2 + label }; }
+      function hits(a, b, pad) { return a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad; }
 
-  function updateLanding(dt) {
-    var L = land;
-    L.t += dt;
-    // springs: the ship settles on its spot and its nose swings round to face up
-    L.vx += (-90 * L.ox - 11 * L.vx) * dt; L.ox += L.vx * dt;
-    L.vy += (-90 * L.oy - 11 * L.vy) * dt; L.oy += L.vy * dt;
-    L.va += (-34 * L.a - 6.2 * L.va) * dt; L.a += L.va * dt; // a slower swing, so you see it turn and wobble upright
-    ship.x = L.hx + L.ox;
-    ship.y = L.hy + L.oy;
-    ship.angle = L.a;
-    // braking thrusters: puffs blow out of the engine while it turns
-    L.exhaust -= dt;
-    if (L.t < 0.75 && L.exhaust <= 0) {
-      L.exhaust = 0.022;
-      var ex = -Math.sin(ship.angle), ey = Math.cos(ship.angle); // the way the engine points
-      var power = 1 - L.t / 0.75;
-      smoke.push({ x: ship.x + ex * 15, y: ship.y + ey * 15,
-        vx: ex * (90 + Math.random() * 60) * power + (Math.random() - 0.5) * 30,
-        vy: ey * (90 + Math.random() * 60) * power + (Math.random() - 0.5) * 30,
-        life: 0.45, max: 0.45, size: 2 + Math.random() * 2.5, kind: L.t < 0.3 ? "fire" : "smoke" });
-    }
-    if (!L.touched && L.t > 0.4 && (L.t > 0.7 || (Math.abs(L.a) < 0.12 && Math.hypot(L.ox, L.oy) < 6))) {
-      L.touched = true;
-      touchdown(ship.x, ship.y + 12);
-    }
-    if (L.t > 1.2 && L.touched) {
-      ship.state = "alive";
-      ship.angle = 0;
-      land = null;
-      fireTimer = 0.3; // a short breath, then it opens fire
-    }
-  }
-
-  function touchdown(x, y) {
-    sfx("land");
-    shake(3, 0.15);
-    // a flat shockwave along the "ground" and a quick pulse around the ship
-    rings.push({ x: x, y: y, r: 8, life: 0.55, max: 0.55, sy: 0.3, speed: 330, width: 2.5, color: C.shot });
-    rings.push({ x: x, y: y - 12, r: 4, life: 0.35, max: 0.35, speed: 150, width: 2, color: C.cockpit });
-    var i, a, sp;
-    // dust rolls out to both sides
-    for (i = 0; i < 12; i++) {
-      var side = i % 2 ? 1 : -1;
-      sp = 50 + Math.random() * 90;
-      smoke.push({ x: x + side * Math.random() * 8, y: y + (Math.random() - 0.5) * 4,
-        vx: side * sp, vy: -Math.random() * 18, life: 0.7 + Math.random() * 0.4, max: 1.1,
-        size: 3 + Math.random() * 3, kind: "smoke" });
-    }
-    // sparks skid along the ground, a few kick up
-    for (i = 0; i < 16; i++) {
-      a = (i % 2 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.5;
-      sp = 130 + Math.random() * 150;
-      sparks.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.4 - 10, life: 0.35 + Math.random() * 0.3, color: i % 3 ? C.shot : C.cockpit });
-    }
-    for (i = 0; i < 5; i++) {
-      a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;
-      sp = 70 + Math.random() * 80;
-      sparks.push({ x: x, y: y - 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45, color: C.shield });
-    }
-    // and a few twinkles drift up around it
-    for (i = 0; i < 6; i++) {
-      glints.push({ x: x + (Math.random() - 0.5) * 70, y: y - 10 - Math.random() * 30, vy: -14 - Math.random() * 16,
-        life: 0.5 + Math.random() * 0.5, max: 1, size: 3 + Math.random() * 3.5, color: i % 2 ? C.cockpit : C.shield });
-      glints[glints.length - 1].max = glints[glints.length - 1].life;
-    }
-  }
-
-  // ---------- Update ----------
-  function update(dt) {
-    t += dt;
-    shakeTime = Math.max(0, shakeTime - dt);
-    muzzle = Math.max(0, muzzle - dt);
-
-    if (control === "player" && performance.now() - lastInput > 3500) control = "auto";
-    updateShipLife(dt);
-    // while the warp ship is still flying in, this one holds still and holds fire
-    var alive = ship.state === "alive" && !window.ggWarping;
-    if (pending && alive && !attack) { var waiting = pending; pending = null; if (!waiting.open) startAttack(waiting); }
-
-    if (attack) {
-      attack.t += dt;
-      var k = Math.min(1, attack.t / attack.dur);
-      var e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; // ease in and out
-      ship.x = attack.fx + (attack.tx - attack.fx) * e;
-      ship.y = attack.fy + (attack.ty - attack.fy) * e;
-      if (attack.p.open) {
-        attack.after -= dt;
-        if (attack.after <= 0) { attack = null; control = "auto"; }
+      // Phones: the whole game has to fit on one screen, so rocks zigzag down
+      // the space between the intro and the score, sized to whatever room there is.
+      // Rows alternate sides, so a rock only has to clear the one two rows up.
+      if (narrow) {
+        var top = 0, bottom = h;
+        keepOut.forEach(function (k) { if (k.t < h * 0.5) top = Math.max(top, k.b); else bottom = Math.min(bottom, k.t); });
+        top += 4;
+        // give the ship its own lane above the hint when the screen is tall enough
+        var lane = Math.min(bottom, h - 68 - 13 - 12);
+        var avail = lane - top;
+        var steps = Math.max(1, projects.length - 1);
+        var gap = 14; // room for the gentle drift
+        function tagHeight() {
+          var most = 0;
+          projects.forEach(function (p) { most = Math.max(most, p.el.querySelector(".rock__name").offsetHeight); });
+          return most + 6;
+        }
+        function fitSize(tag) {
+          var room = steps >= 2 ? (2 * avail - gap * steps) / (steps + 2) : avail;
+          return Math.min(82, Math.floor(room - tag));
+        }
+        field.classList.remove("field--tight");
+        var tag = tagHeight();
+        var rs = fitSize(tag);
+        if (rs < 58) { // short screen: drop the taglines under the names (the card still shows them)
+          field.classList.add("field--tight");
+          tag = tagHeight();
+          rs = fitSize(tag);
+        }
+        if (rs < 56 && lane < bottom) { // very short screen: let the bottom row share the ship's lane
+          avail = bottom - top;
+          rs = fitSize(tag);
+        }
+        rs = Math.max(48, rs);
+        field.style.setProperty("--rock-size", rs + "px");
+        var step = Math.max(0, (avail - rs - tag) / steps);
+        var slack = Math.max(0, Math.min(10, (2 * step - rs - tag - gap) / 2));
+        var order = projects.slice().sort(function () { return Math.random() - 0.5; });
+        var leftFirst = Math.random() < 0.5;
+        order.forEach(function (p, i) {
+          var left = (i % 2 === 0) === leftFirst;
+          var x = (left ? 0.28 : 0.72) * w + (Math.random() - 0.5) * 20;
+          var y = top + rs / 2 + i * step + (Math.random() - 0.5) * slack;
+          p.fx = x / w;
+          p.fy = y / h;
+        });
+        return;
       }
+
+      // short screens: if no layout fits, try slightly smaller rocks before giving up
+      var sizes = [150, 132, 116, 104, 94, 86];
+      for (var si = 0; si < sizes.length; si++) {
+        if (si > 0) {
+          field.style.setProperty("--rock-size", sizes[si] + "px");
+          size = projects[0].el.offsetWidth;
+          halfW = Math.max(size / 2, 108);
+          minY = size / 2 + 20;
+          maxY = h - 120 - size / 2 - label;
+        }
+        if (tryScatter()) return;
+      }
+      field.style.removeProperty("--rock-size");
+      function tryScatter() {
+      for (var attempt = 0; attempt < 40; attempt++) {
+        var placed = [], ok = true;
+        for (var i = 0; i < projects.length && ok; i++) {
+          var found = null;
+          for (var tries = 0; tries < 250 && !found; tries++) {
+            var x = minX + Math.random() * (maxX - minX);
+            var y = minY + Math.random() * (maxY - minY);
+            var b = boxAt(x, y);
+            var clash = keepOut.some(function (k) { return hits(b, k, 0); }) ||
+              placed.some(function (q) { return hits(b, q.box, 22); });
+            if (!clash) found = { x: x, y: y, box: b };
+          }
+          if (found) placed.push(found); else ok = false;
+        }
+        if (ok) {
+          placed.forEach(function (q, i) { projects[i].fx = q.x / w; projects[i].fy = q.y / h; });
+          return true;
+        }
+      }
+      return false;
+      }
+      // no room for a random layout: use the spots written in the page
+      projects.forEach(function (p) {
+        var r = p.el.getBoundingClientRect();
+        p.fx = (r.left - rect.left + r.width / 2) / w;
+        p.fy = (r.top - rect.top + r.height / 2) / h;
+      });
     }
 
-    var dx = 0, dy = 0, speed = 320;
-    if (attack || !alive) { dx = 0; } else {
-    if (keys.left) dx -= 1;
-    if (keys.right) dx += 1;
-    if (keys.up) dy -= 1;
-    if (keys.down) dy += 1;
-    if (control === "player" && (dx || dy)) {
-      var len = Math.hypot(dx, dy);
-      ship.x += (dx / len) * speed * dt;
-      ship.y += (dy / len) * speed * dt;
-    } else if (control === "player" && pointer.inside) {
-      var tx = pointer.x - ship.x, ty = pointer.y + 34 - ship.y;
-      var dist = Math.hypot(tx, ty);
-      if (dist > 1) {
-        var step = Math.min(dist, 620 * dt);
-        ship.x += (tx / dist) * step;
-        ship.y += (ty / dist) * step;
+    function layout() {
+      var rect = field.getBoundingClientRect();
+      W = rect.width;
+      H = rect.height;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      if (projects.length && projects[0].fx === null) placeRocks(rect);
+      projects.forEach(function (p) {
+        p.bx = p.fx * W;
+        p.by = p.fy * H;
+        p.el.style.left = p.bx + "px";
+        p.el.style.top = p.by + "px";
+        p.r = p.el.offsetWidth * 0.42;
+        p.x = p.bx + p.ox;
+        p.y = p.by + p.oy;
+      });
+      if (!ship) {
+        ship = { x: W * 0.5, y: shipHome(), r: 13, shield: 0, triple: 0, hurt: 0,
+          hp: HULL, state: "alive", timer: 0, angle: 0, vx: 0, vy: 0, spin: 0, fromY: 0 };
       }
-    } else {
-      var goal = autopilotTarget();
-      var mx = goal - ship.x;
-      ship.x += Math.max(-220 * dt, Math.min(220 * dt, mx));
-      var home = shipHome() + Math.sin(t * 1.4) * 6;
-      ship.y += (home - ship.y) * Math.min(1, dt * 2);
-    }
-    }
-    if (alive) {
       ship.x = Math.min(Math.max(ship.x, 20), W - 20);
       ship.y = Math.min(Math.max(ship.y, H * 0.12), H - 30);
+      draw();
     }
-    ship.shield = Math.max(0, ship.shield - dt);
-    ship.triple = Math.max(0, ship.triple - dt);
-    ship.hurt = Math.max(0, ship.hurt - dt);
 
-    // Fires on its own, always
-    fireTimer -= dt;
-    var inPosition = attack && attack.t >= attack.dur && !attack.p.open;
-    if (fireTimer <= 0 && alive && (!attack || inPosition)) {
-      fireTimer = inPosition ? 0.08 : 0.22;
-      muzzle = 0.05;
-      var mine = control === "player" || !!inPosition;
-      if (mine) sfx("shoot");
-      bullets.push({ x: ship.x, y: ship.y - 16, vx: 0, vy: -560, mine: mine });
-      if (ship.triple > 0) {
-        bullets.push({ x: ship.x - 6, y: ship.y - 12, vx: -120, vy: -540, mine: mine });
-        bullets.push({ x: ship.x + 6, y: ship.y - 12, vx: 120, vy: -540, mine: mine });
+    // ---------- Feedback ----------
+    function shake(mag, time) {
+      if (calm) return;
+      if (mag >= shakeMag || shakeTime <= 0) { shakeMag = mag; shakeTime = time; }
+    }
+
+    function burst(x, y, color, count) {
+      for (var i = 0; i < count; i++) {
+        var a = Math.random() * Math.PI * 2;
+        var s = 40 + Math.random() * 170;
+        sparks.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.4, color: color });
       }
     }
 
-    spawnTimer -= dt;
-    if (spawnTimer <= 0) {
-      if (rocks.length < 9) spawnRock();
-      spawnTimer = 0.9 + Math.random() * 0.8;
+    function addScore(n) {
+      score = Math.max(0, score + n);
+      scoreEl.textContent = score;
+      scoreEl.classList.remove("is-bumped");
+      void scoreEl.offsetWidth;
+      scoreEl.classList.add("is-bumped");
+      if (score > best) {
+        best = score;
+        bestEl.textContent = best;
+        try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* storage unavailable */ }
+      }
     }
 
-    var i, j, b, r, p;
-    // Shots keep going until they leave the top of the screen
-    for (i = bullets.length - 1; i >= 0; i--) {
-      b = bullets[i];
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      if (b.y < -30 || b.x < -30 || b.x > W + 30) { bullets.splice(i, 1); continue; }
-      // Only your shots crack the projects; the autopilot's fly past them
-      if (b.mine) {
-        for (j = 0; j < projects.length; j++) {
-          p = projects[j];
-          if (p.open) continue;
-          if (Math.hypot(b.x - p.x, b.y - p.y) < p.r) {
-            bullets.splice(i, 1);
-            impacts.push({ x: b.x, y: b.y, life: 0.16 });
-            p.hp -= 1;
-            p.flash = 0.08;
-            p.jitter = 0.12;
-            sfx("hit");
-            burst(b.x, b.y, C.edge, 4);
-            if (p.hp <= 0) crack(p);
-            break;
+    // ---------- Small rocks ----------
+    function spawnRock() {
+      var r = Math.random() < 0.3 ? 24 + Math.random() * 6 : 11 + Math.random() * 8;
+      rocks.push({
+        x: r + Math.random() * (W - r * 2), y: -r - 4, r: r,
+        vx: (Math.random() - 0.5) * 40, vy: 45 + Math.random() * 55,
+        hp: r > 22 ? 3 : r > 15 ? 2 : 1, rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 1.6,
+        points: outline(10, Math.random), flash: 0, art: Math.floor(Math.random() * 64)
+      });
+    }
+
+    function smash(i, scored) {
+      if (scored) gameSfx("smash");
+      var r = rocks[i];
+      rocks.splice(i, 1);
+      burst(r.x, r.y, C.edge, Math.round(r.r / 2));
+      if (r.r > 22) {
+        shake(3, 0.12);
+        rocks.push({ x: r.x - 6, y: r.y, r: r.r * 0.55, vx: -60, vy: r.vy, hp: 1, rot: 0, spin: 1.2, points: outline(9, Math.random), flash: 0, art: Math.floor(Math.random() * 64) });
+        rocks.push({ x: r.x + 6, y: r.y, r: r.r * 0.55, vx: 60, vy: r.vy, hp: 1, rot: 0, spin: -1.2, points: outline(9, Math.random), flash: 0, art: Math.floor(Math.random() * 64) });
+      }
+      if (scored) addScore(r.r > 22 ? 3 : r.r > 15 ? 2 : 1);
+      if (scored && Math.random() < (r.r > 22 ? 0.3 : 0.06)) {
+        var drop = { x: r.x, y: r.y, t: 0, type: Math.random() < 0.6 ? "triple" : "shield" };
+        drops.push(drop);
+        gameSfx("drop", { type: drop.type });
+      }
+    }
+
+    // ---------- Project rocks ----------
+    // the newest open card is big and on top; the others shrink to tags
+    var zTop = 10;
+    function focusCard(p) {
+      projects.forEach(function (q) {
+        if (q !== p && q.open) q.el.classList.add("is-compact");
+      });
+      p.el.classList.remove("is-compact");
+      p.el.style.zIndex = ++zTop;
+    }
+
+    function crack(p) {
+      sfx("crack");
+      p.open = true;
+      p.el.classList.add("is-open");
+      focusCard(p);
+      shake(7, 0.25);
+      addScore(10);
+      burst(p.x, p.y, C.shot, 26);
+      for (var i = 0; i < 9; i++) {
+        var a = (i / 9) * Math.PI * 2 + Math.random() * 0.4;
+        var s = 90 + Math.random() * 120;
+        chunks.push({
+          x: p.x + Math.cos(a) * p.r * 0.4, y: p.y + Math.sin(a) * p.r * 0.4,
+          vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: p.r * (0.22 + Math.random() * 0.14),
+          rot: Math.random() * 6.3, spin: (Math.random() - 0.5) * 6, life: 0.9, points: outline(7, Math.random),
+          art: Math.floor(Math.random() * 64)
+        });
+      }
+      var clip = p.el.querySelector("video[data-clip]");
+      if (clip) {
+        if (!clip.src) clip.src = clip.getAttribute("data-clip");
+        if (!calm) { var pr = clip.play(); if (pr && pr.catch) pr.catch(function () {}); }
+      }
+      // keep the card on screen when the rock sits near an edge
+      var half = p.el.querySelector(".rock__card").offsetWidth / 2;
+      var shift = 0;
+      if (p.x - half < 12) shift = 12 + half - p.x;
+      else if (p.x + half > W - 12) shift = W - 12 - half - p.x;
+      p.el.style.setProperty("--shift", Math.round(shift) + "px");
+      var halfH = p.el.querySelector(".rock__card").offsetHeight / 2;
+      var shiftY = 0;
+      if (p.y - halfH < 10) shiftY = 10 + halfH - p.y;
+      else if (p.y + halfH > H - 10) shiftY = H - 10 - halfH - p.y;
+      p.el.style.setProperty("--shift-y", Math.round(shiftY) + "px");
+    }
+
+    // ---------- Autopilot ----------
+    function autopilotTarget() {
+      var best = null, bestScore = Infinity;
+      for (var i = 0; i < rocks.length; i++) {
+        var r = rocks[i];
+        if (r.y < 0 || r.y > ship.y - 40) continue;
+        var s = Math.abs(r.x - ship.x) + (ship.y - r.y) * 0.4;
+        if (s < bestScore) { bestScore = s; best = r; }
+      }
+      for (i = 0; i < drops.length; i++) {
+        if (drops[i].y > H * 0.4) return drops[i].x;
+      }
+      return best ? best.x : W * 0.5 + Math.sin(t * 0.6) * W * 0.3;
+    }
+
+    // ---------- Damage, burning, explosion, respawn ----------
+    function setHull(n) {
+      ship.hp = n;
+      if (hullEl) hullEl.textContent = n;
+    }
+
+    function damageShip() {
+      gameSfx("damage");
+      setHull(ship.hp - 1);
+      ship.hurt = 1.2;
+      shake(8, 0.3);
+      burst(ship.x, ship.y, C.shot, 18);
+      if (navigator.vibrate) navigator.vibrate(40);
+      if (ship.hp <= 0) {
+        // out of hull: catch fire and spin out
+        ship.state = "burning";
+        ship.timer = 0.95;
+        ship.vx = (Math.random() - 0.5) * 80;
+        ship.vy = -20;
+        ship.spin = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3);
+        ship.hurt = 0;
+      }
+    }
+
+    function explodeShip() {
+      gameSfx("explode");
+      shake(13, 0.45);
+      burst(ship.x, ship.y, C.shot, 46);
+      burst(ship.x, ship.y, C.edge, 24);
+      rings.push({ x: ship.x, y: ship.y, r: 6, life: 0.6 });
+      for (var i = 0; i < 14; i++) puff(ship.x, ship.y, "smoke", 1.4);
+      if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+      score = 0;
+      scoreEl.textContent = 0;
+      ship.state = "dead";
+      ship.timer = 1.1;
+      ship.angle = 0;
+      ship.shield = 0;
+      ship.triple = 0;
+    }
+
+    function respawnShip() {
+      ship.state = "respawn";
+      ship.timer = 0;
+      ship.x = W * 0.5;
+      ship.fromY = H + 50;
+      ship.y = ship.fromY;
+      ship.hurt = 2.4; // blinks, and can't be hit, while it settles in
+      setHull(HULL);
+    }
+
+    function puff(x, y, kind, power) {
+      var a = Math.random() * Math.PI * 2, sp = (kind === "fire" ? 30 : 18) * (power || 1);
+      smoke.push({
+        x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 8,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (kind === "fire" ? 10 : 25),
+        life: kind === "fire" ? 0.35 : 0.9 + Math.random() * 0.5, max: 0,
+        size: kind === "fire" ? 3 + Math.random() * 3 : 4 + Math.random() * 4, kind: kind
+      });
+      smoke[smoke.length - 1].max = smoke[smoke.length - 1].life;
+    }
+
+    function updateShipLife(dt) {
+      if (ship.state === "burning") {
+        ship.x += ship.vx * dt;
+        ship.y += ship.vy * dt;
+        ship.vy += 90 * dt;
+        ship.angle += ship.spin * dt;
+        if (!calm) { puff(ship.x, ship.y, "fire", 1); puff(ship.x, ship.y, "fire", 1); puff(ship.x, ship.y, "smoke", 1); }
+        ship.timer -= dt;
+        if (ship.timer <= 0) explodeShip();
+      } else if (ship.state === "dead") {
+        ship.timer -= dt;
+        if (ship.timer <= 0) respawnShip();
+      } else if (ship.state === "landing") {
+        updateLanding(dt);
+      } else if (ship.state === "respawn") {
+        ship.timer += dt;
+        var k = Math.min(1, ship.timer / 0.8);
+        var c = 1.7, e = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); // ease out with a small overshoot
+        ship.y = ship.fromY + (shipHome() - ship.fromY) * e;
+        if (k >= 1) {
+          ship.state = "alive";
+          gameSfx("respawn");
+        }
+      } else if (ship.hp < HULL && !calm) {
+        // a damaged ship trails smoke, and fire on its last hit
+        smokeTimer -= dt;
+        if (smokeTimer <= 0) {
+          smokeTimer = ship.hp === 1 ? 0.04 : 0.09;
+          puff(ship.x + 8, ship.y + 6, "smoke", 0.6);
+          if (ship.hp === 1) puff(ship.x + 8, ship.y + 4, "fire", 0.5);
+        }
+      }
+      for (var i = smoke.length - 1; i >= 0; i--) {
+        var m = smoke[i];
+        m.x += m.vx * dt; m.y += m.vy * dt;
+        m.vx *= 0.97; m.vy *= 0.97;
+        m.life -= dt;
+        if (m.kind === "smoke") m.size += 10 * dt;
+        if (m.life <= 0) smoke.splice(i, 1);
+      }
+      for (i = rings.length - 1; i >= 0; i--) {
+        rings[i].r += (rings[i].speed || 260) * dt;
+        rings[i].life -= dt;
+        if (rings[i].life <= 0) rings.splice(i, 1);
+      }
+      for (i = glints.length - 1; i >= 0; i--) {
+        glints[i].y += glints[i].vy * dt;
+        glints[i].life -= dt;
+        if (glints[i].life <= 0) glints.splice(i, 1);
+      }
+    }
+
+    // ---------- Landing after a warp jump ----------
+    // warp.js flies the ship out of the portal and hands it over here. It comes
+    // in fast, fires its thrusters to brake, swings round to face up with a
+    // little wobble, and touches down in a puff of dust. No shooting until then.
+    window.ggShipLand = function (v) {
+      if (!ship || calm) return false;
+      var rect = field.getBoundingClientRect();
+      var a = v.angle + Math.PI / 2; // warp angles point along the flight; here 0 is nose up
+      a = Math.atan2(Math.sin(a), Math.cos(a));
+      var speed = Math.hypot(v.vx, v.vy), cap = 460, f = speed > cap ? cap / speed : 1;
+      ship.state = "landing";
+      ship.angle = a;
+      ship.hurt = 0;
+      land = { t: 0, hx: ship.x, hy: ship.y, ox: v.x - rect.left - ship.x, oy: v.y - rect.top - ship.y,
+        vx: v.vx * f, vy: v.vy * f, a: a, va: 0, touched: false, exhaust: 0 };
+      ship.x = land.hx + land.ox;
+      ship.y = land.hy + land.oy;
+      bullets.length = 0;
+      burst(ship.x, ship.y, C.cockpit, 10);
+      window.ggWarping = false;
+      kick();
+      return true;
+    };
+
+    function updateLanding(dt) {
+      var L = land;
+      L.t += dt;
+      // springs: the ship settles on its spot and its nose swings round to face up
+      L.vx += (-90 * L.ox - 11 * L.vx) * dt; L.ox += L.vx * dt;
+      L.vy += (-90 * L.oy - 11 * L.vy) * dt; L.oy += L.vy * dt;
+      L.va += (-34 * L.a - 6.2 * L.va) * dt; L.a += L.va * dt; // a slower swing, so you see it turn and wobble upright
+      ship.x = L.hx + L.ox;
+      ship.y = L.hy + L.oy;
+      ship.angle = L.a;
+      // braking thrusters: puffs blow out of the engine while it turns
+      L.exhaust -= dt;
+      if (L.t < 0.75 && L.exhaust <= 0) {
+        L.exhaust = 0.022;
+        var ex = -Math.sin(ship.angle), ey = Math.cos(ship.angle); // the way the engine points
+        var power = 1 - L.t / 0.75;
+        smoke.push({ x: ship.x + ex * 15, y: ship.y + ey * 15,
+          vx: ex * (90 + Math.random() * 60) * power + (Math.random() - 0.5) * 30,
+          vy: ey * (90 + Math.random() * 60) * power + (Math.random() - 0.5) * 30,
+          life: 0.45, max: 0.45, size: 2 + Math.random() * 2.5, kind: L.t < 0.3 ? "fire" : "smoke" });
+      }
+      if (!L.touched && L.t > 0.4 && (L.t > 0.7 || (Math.abs(L.a) < 0.12 && Math.hypot(L.ox, L.oy) < 6))) {
+        L.touched = true;
+        touchdown(ship.x, ship.y + 12);
+      }
+      if (L.t > 1.2 && L.touched) {
+        ship.state = "alive";
+        ship.angle = 0;
+        land = null;
+        fireTimer = 0.3; // a short breath, then it opens fire
+      }
+    }
+
+    function touchdown(x, y) {
+      sfx("land");
+      shake(3, 0.15);
+      // a flat shockwave along the "ground" and a quick pulse around the ship
+      rings.push({ x: x, y: y, r: 8, life: 0.55, max: 0.55, sy: 0.3, speed: 330, width: 2.5, color: C.shot });
+      rings.push({ x: x, y: y - 12, r: 4, life: 0.35, max: 0.35, speed: 150, width: 2, color: C.cockpit });
+      var i, a, sp;
+      // dust rolls out to both sides
+      for (i = 0; i < 12; i++) {
+        var side = i % 2 ? 1 : -1;
+        sp = 50 + Math.random() * 90;
+        smoke.push({ x: x + side * Math.random() * 8, y: y + (Math.random() - 0.5) * 4,
+          vx: side * sp, vy: -Math.random() * 18, life: 0.7 + Math.random() * 0.4, max: 1.1,
+          size: 3 + Math.random() * 3, kind: "smoke" });
+      }
+      // sparks skid along the ground, a few kick up
+      for (i = 0; i < 16; i++) {
+        a = (i % 2 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.5;
+        sp = 130 + Math.random() * 150;
+        sparks.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.4 - 10, life: 0.35 + Math.random() * 0.3, color: i % 3 ? C.shot : C.cockpit });
+      }
+      for (i = 0; i < 5; i++) {
+        a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;
+        sp = 70 + Math.random() * 80;
+        sparks.push({ x: x, y: y - 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45, color: C.shield });
+      }
+      // and a few twinkles drift up around it
+      for (i = 0; i < 6; i++) {
+        glints.push({ x: x + (Math.random() - 0.5) * 70, y: y - 10 - Math.random() * 30, vy: -14 - Math.random() * 16,
+          life: 0.5 + Math.random() * 0.5, max: 1, size: 3 + Math.random() * 3.5, color: i % 2 ? C.cockpit : C.shield });
+        glints[glints.length - 1].max = glints[glints.length - 1].life;
+      }
+    }
+
+    // ---------- Update ----------
+    function update(dt) {
+      t += dt;
+      shakeTime = Math.max(0, shakeTime - dt);
+      muzzle = Math.max(0, muzzle - dt);
+
+      if (control === "player" && performance.now() - lastInput > 3500) control = "auto";
+      updateShipLife(dt);
+      // while the warp ship is still flying in, this one holds still and holds fire
+      var alive = ship.state === "alive" && !window.ggWarping;
+      if (pending && alive && !attack) { var waiting = pending; pending = null; if (!waiting.open) startAttack(waiting); }
+
+      if (attack) {
+        attack.t += dt;
+        var k = Math.min(1, attack.t / attack.dur);
+        var e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; // ease in and out
+        ship.x = attack.fx + (attack.tx - attack.fx) * e;
+        ship.y = attack.fy + (attack.ty - attack.fy) * e;
+        if (attack.p.open) {
+          attack.after -= dt;
+          if (attack.after <= 0) { attack = null; control = "auto"; }
+        }
+      }
+
+      var dx = 0, dy = 0, speed = 320;
+      if (attack || !alive) { dx = 0; } else {
+      if (keys.left) dx -= 1;
+      if (keys.right) dx += 1;
+      if (keys.up) dy -= 1;
+      if (keys.down) dy += 1;
+      if (control === "player" && (dx || dy)) {
+        var len = Math.hypot(dx, dy);
+        ship.x += (dx / len) * speed * dt;
+        ship.y += (dy / len) * speed * dt;
+      } else if (control === "player" && pointer.inside) {
+        var tx = pointer.x - ship.x, ty = pointer.y + 34 - ship.y;
+        var dist = Math.hypot(tx, ty);
+        if (dist > 1) {
+          var step = Math.min(dist, 620 * dt);
+          ship.x += (tx / dist) * step;
+          ship.y += (ty / dist) * step;
+        }
+      } else {
+        var goal = autopilotTarget();
+        var mx = goal - ship.x;
+        ship.x += Math.max(-220 * dt, Math.min(220 * dt, mx));
+        var home = shipHome() + Math.sin(t * 1.4) * 6;
+        ship.y += (home - ship.y) * Math.min(1, dt * 2);
+      }
+      }
+      if (alive) {
+        ship.x = Math.min(Math.max(ship.x, 20), W - 20);
+        ship.y = Math.min(Math.max(ship.y, H * 0.12), H - 30);
+      }
+      ship.shield = Math.max(0, ship.shield - dt);
+      ship.triple = Math.max(0, ship.triple - dt);
+      ship.hurt = Math.max(0, ship.hurt - dt);
+
+      // Fires on its own, always
+      fireTimer -= dt;
+      var inPosition = attack && attack.t >= attack.dur && !attack.p.open;
+      if (fireTimer <= 0 && alive && (!attack || inPosition)) {
+        fireTimer = inPosition ? 0.08 : 0.22;
+        muzzle = 0.05;
+        var mine = control === "player" || !!inPosition;
+        sfx("shoot", mine ? null : { gain: 0.22 });
+        bullets.push({ x: ship.x, y: ship.y - 16, vx: 0, vy: -560, mine: mine });
+        if (ship.triple > 0) {
+          bullets.push({ x: ship.x - 6, y: ship.y - 12, vx: -120, vy: -540, mine: mine });
+          bullets.push({ x: ship.x + 6, y: ship.y - 12, vx: 120, vy: -540, mine: mine });
+        }
+      }
+
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        if (rocks.length < 9) spawnRock();
+        spawnTimer = 0.9 + Math.random() * 0.8;
+      }
+
+      var i, j, b, r, p;
+      // Shots keep going until they leave the top of the screen
+      for (i = bullets.length - 1; i >= 0; i--) {
+        b = bullets[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (b.y < -30 || b.x < -30 || b.x > W + 30) { bullets.splice(i, 1); continue; }
+        // Only your shots crack the projects; the autopilot's fly past them
+        if (b.mine) {
+          for (j = 0; j < projects.length; j++) {
+            p = projects[j];
+            if (p.open) continue;
+            if (Math.hypot(b.x - p.x, b.y - p.y) < p.r) {
+              bullets.splice(i, 1);
+              impacts.push({ x: b.x, y: b.y, life: 0.16 });
+              p.hp -= 1;
+              p.flash = 0.08;
+              p.jitter = 0.12;
+              sfx("hit");
+              burst(b.x, b.y, C.edge, 4);
+              if (p.hp <= 0) crack(p);
+              break;
+            }
           }
         }
       }
-    }
 
-    for (i = rocks.length - 1; i >= 0; i--) {
-      r = rocks[i];
-      r.x += r.vx * dt;
-      r.y += r.vy * dt;
-      r.rot += r.spin * dt;
-      r.flash = Math.max(0, r.flash - dt);
-      if (r.x < r.r || r.x > W - r.r) r.vx *= -1;
-      if (r.y > H + r.r + 10) { rocks.splice(i, 1); continue; }
-      for (j = bullets.length - 1; j >= 0; j--) {
-        b = bullets[j];
-        if (Math.hypot(b.x - r.x, b.y - r.y) < r.r) {
-          bullets.splice(j, 1);
-          if (r.y > 0) impacts.push({ x: b.x, y: b.y, life: 0.12 });
-          r.hp -= 1;
-          r.flash = 0.08;
-          if (r.hp <= 0) break;
+      for (i = rocks.length - 1; i >= 0; i--) {
+        r = rocks[i];
+        r.x += r.vx * dt;
+        r.y += r.vy * dt;
+        r.rot += r.spin * dt;
+        r.flash = Math.max(0, r.flash - dt);
+        if (r.x < r.r || r.x > W - r.r) r.vx *= -1;
+        if (r.y > H + r.r + 10) { rocks.splice(i, 1); continue; }
+        for (j = bullets.length - 1; j >= 0; j--) {
+          b = bullets[j];
+          if (Math.hypot(b.x - r.x, b.y - r.y) < r.r) {
+            bullets.splice(j, 1);
+            if (r.y > 0) impacts.push({ x: b.x, y: b.y, life: 0.12 });
+            r.hp -= 1;
+            r.flash = 0.08;
+            if (r.hp <= 0) break;
+          }
+        }
+        if (r.hp <= 0) { smash(i, true); continue; }
+        if (alive && Math.hypot(ship.x - r.x, ship.y - r.y) < r.r + ship.r * 0.75) {
+          if (ship.shield > 0) {
+            smash(i, true);
+          } else if (ship.hurt <= 0 && !attack) { // safe while flying to a clicked asteroid
+            smash(i, false);
+            damageShip();
+          }
         }
       }
-      if (r.hp <= 0) { smash(i, true); continue; }
-      if (alive && Math.hypot(ship.x - r.x, ship.y - r.y) < r.r + ship.r * 0.75) {
-        if (ship.shield > 0) {
-          smash(i, true);
-        } else if (ship.hurt <= 0 && !attack) { // safe while flying to a clicked asteroid
-          smash(i, false);
-          damageShip();
+
+      for (i = drops.length - 1; i >= 0; i--) {
+        var d = drops[i];
+        d.y += 70 * dt;
+        d.t += dt;
+        if (d.y > H + 20) { drops.splice(i, 1); continue; }
+        if (alive && Math.hypot(ship.x - d.x, ship.y - d.y) < ship.r + 12) {
+          if (d.type === "triple") ship.triple = 8; else ship.shield = 6;
+          gameSfx("power");
+          burst(d.x, d.y, d.type === "triple" ? C.shot : C.shield, 12);
+          drops.splice(i, 1);
         }
       }
-    }
 
-    for (i = drops.length - 1; i >= 0; i--) {
-      var d = drops[i];
-      d.y += 70 * dt;
-      d.t += dt;
-      if (d.y > H + 20) { drops.splice(i, 1); continue; }
-      if (alive && Math.hypot(ship.x - d.x, ship.y - d.y) < ship.r + 12) {
-        if (d.type === "triple") ship.triple = 8; else ship.shield = 6;
-        gameSfx("power");
-        burst(d.x, d.y, d.type === "triple" ? C.shot : C.shield, 12);
-        drops.splice(i, 1);
+      projects.forEach(function (p) {
+        p.rot += p.spin * dt;
+        p.flash = Math.max(0, p.flash - dt);
+        p.jitter = Math.max(0, p.jitter - dt);
+        // drift around its spot; an open card holds still so it's easy to click
+        if (!p.open) {
+          var sway = W < 760 ? 0.4 : 1;
+          p.ox = Math.sin(t * p.wx + p.px) * p.ax * sway;
+          p.oy = Math.cos(t * p.wy + p.py) * p.ay * sway;
+          p.el.style.setProperty("--fx", p.ox.toFixed(1) + "px");
+          p.el.style.setProperty("--fy", p.oy.toFixed(1) + "px");
+        }
+        p.x = p.bx + p.ox;
+        p.y = p.by + p.oy;
+      });
+
+      for (i = impacts.length - 1; i >= 0; i--) {
+        impacts[i].life -= dt;
+        if (impacts[i].life <= 0) impacts.splice(i, 1);
+      }
+      for (i = sparks.length - 1; i >= 0; i--) {
+        var s = sparks[i];
+        s.x += s.vx * dt; s.y += s.vy * dt;
+        s.vx *= 0.96; s.vy *= 0.96;
+        s.life -= dt;
+        if (s.life <= 0) sparks.splice(i, 1);
+      }
+      for (i = chunks.length - 1; i >= 0; i--) {
+        var c = chunks[i];
+        c.x += c.vx * dt; c.y += c.vy * dt;
+        c.vx *= 0.97; c.vy = c.vy * 0.97 + 120 * dt;
+        c.rot += c.spin * dt;
+        c.life -= dt;
+        if (c.life <= 0) chunks.splice(i, 1);
       }
     }
 
-    projects.forEach(function (p) {
-      p.rot += p.spin * dt;
-      p.flash = Math.max(0, p.flash - dt);
-      p.jitter = Math.max(0, p.jitter - dt);
-      // drift around its spot; an open card holds still so it's easy to click
-      if (!p.open) {
-        var sway = W < 760 ? 0.4 : 1;
-        p.ox = Math.sin(t * p.wx + p.px) * p.ax * sway;
-        p.oy = Math.cos(t * p.wy + p.py) * p.ay * sway;
-        p.el.style.setProperty("--fx", p.ox.toFixed(1) + "px");
-        p.el.style.setProperty("--fy", p.oy.toFixed(1) + "px");
-      }
-      p.x = p.bx + p.ox;
-      p.y = p.by + p.oy;
-    });
-
-    for (i = impacts.length - 1; i >= 0; i--) {
-      impacts[i].life -= dt;
-      if (impacts[i].life <= 0) impacts.splice(i, 1);
-    }
-    for (i = sparks.length - 1; i >= 0; i--) {
-      var s = sparks[i];
-      s.x += s.vx * dt; s.y += s.vy * dt;
-      s.vx *= 0.96; s.vy *= 0.96;
-      s.life -= dt;
-      if (s.life <= 0) sparks.splice(i, 1);
-    }
-    for (i = chunks.length - 1; i >= 0; i--) {
-      var c = chunks[i];
-      c.x += c.vx * dt; c.y += c.vy * dt;
-      c.vx *= 0.97; c.vy = c.vy * 0.97 + 120 * dt;
-      c.rot += c.spin * dt;
-      c.life -= dt;
-      if (c.life <= 0) chunks.splice(i, 1);
-    }
-  }
-
-  // ---------- Drawing ----------
-  function polygon(x, y, r, rot, points) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.beginPath();
-    for (var i = 0; i < points.length; i++) {
-      var a = (i / points.length) * Math.PI * 2;
-      var rr = r * points[i];
-      if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
-      else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-    }
-    ctx.closePath();
-  }
-
-  function drawProject(p) {
-    if (p.open) return;
-    var jx = p.jitter > 0 ? (Math.random() - 0.5) * 4 : 0;
-    var jy = p.jitter > 0 ? (Math.random() - 0.5) * 4 : 0;
-    var y = p.y;
-    if (fancy()) {
-      var art = window.ggArt, sp = pick(art.rocksBig, p.art);
-      art.draw(ctx, sp, p.x + jx, y + jy, p.r * 2.3, p.rot);
-      if (p.flash > 0) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.5; art.draw(ctx, sp, p.x + jx, y + jy, p.r * 2.3, p.rot); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+    // ---------- Drawing ----------
+    function polygon(x, y, r, rot, points) {
       ctx.save();
-      ctx.translate(p.x + jx, y + jy);
-      ctx.rotate(p.rot);
-    } else {
-    polygon(p.x + jx, y + jy, p.r, p.rot, p.points);
-    ctx.fillStyle = p.flash > 0 ? C.edge : C.rock;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = C.edge;
-    ctx.stroke();
-    // a couple of craters
-    ctx.globalAlpha = 0.5;
-    ctx.beginPath();
-    ctx.arc(-p.r * 0.3, -p.r * 0.2, p.r * 0.16, 0, Math.PI * 2);
-    ctx.moveTo(p.r * 0.28 + p.r * 0.11, p.r * 0.25);
-    ctx.arc(p.r * 0.28, p.r * 0.25, p.r * 0.11, 0, Math.PI * 2);
-    ctx.moveTo(p.r * 0.05 + p.r * 0.07, -p.r * 0.5);
-    ctx.arc(p.r * 0.05, -p.r * 0.5, p.r * 0.07, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    }
-    // cracks spread as it takes hits
-    var n = Math.round((1 - p.hp / p.maxHp) * p.cracks.length);
-    ctx.strokeStyle = C.crack;
-    ctx.lineWidth = 2;
-    for (var k = 0; k < n; k++) {
-      var line = p.cracks[k];
+      ctx.translate(x, y);
+      ctx.rotate(rot);
       ctx.beginPath();
-      for (var m = 0; m < line.length; m++) {
-        var px = line[m][0] * p.r, py = line[m][1] * p.r;
-        if (m === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      for (var i = 0; i < points.length; i++) {
+        var a = (i / points.length) * Math.PI * 2;
+        var rr = r * points[i];
+        if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
       }
-      ctx.stroke();
+      ctx.closePath();
     }
-    ctx.restore();
-  }
 
-  function drawShip() {
-    var s = ship;
-    if (s.state === "dead") return;
-    if (s.hurt > 0 && Math.floor(s.hurt * 10) % 2 === 0) return;
-    ctx.save();
-    ctx.translate(s.x, s.y);
-    if (s.angle) ctx.rotate(s.angle);
-    if (s.state === "burning") ctx.globalAlpha = 0.6 + Math.random() * 0.4;
-    if (fancy()) {
-      var art = window.ggArt, boost = s.state === "landing" && land ? 1 + 1.6 * Math.max(0, 1 - land.t / 0.7) : 1;
-      var fl = (calm ? 1 : 0.75 + Math.random() * 0.5) * boost;
-      ctx.globalCompositeOperation = "lighter";
-      var g = ctx.createRadialGradient(0, 22, 0, 0, 22, 10 * fl);
-      g.addColorStop(0, "rgba(255,210,120,0.85)");
-      g.addColorStop(1, "rgba(255,120,40,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 22, 10 * fl, 0, Math.PI * 2); ctx.fill();
-      ctx.globalCompositeOperation = "source-over";
+    function drawProject(p) {
+      if (p.open) return;
+      var jx = p.jitter > 0 ? (Math.random() - 0.5) * 4 : 0;
+      var jy = p.jitter > 0 ? (Math.random() - 0.5) * 4 : 0;
+      var y = p.y;
+      if (fancy()) {
+        var art = window.ggArt, sp = pick(art.rocksBig, p.art);
+        art.draw(ctx, sp, p.x + jx, y + jy, p.r * 2.3, p.rot);
+        if (p.flash > 0) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.5; art.draw(ctx, sp, p.x + jx, y + jy, p.r * 2.3, p.rot); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+        ctx.save();
+        ctx.translate(p.x + jx, y + jy);
+        ctx.rotate(p.rot);
+      } else {
+      polygon(p.x + jx, y + jy, p.r, p.rot, p.points);
+      ctx.fillStyle = p.flash > 0 ? C.edge : C.rock;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = C.edge;
+      ctx.stroke();
+      // a couple of craters
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.arc(-p.r * 0.3, -p.r * 0.2, p.r * 0.16, 0, Math.PI * 2);
+      ctx.moveTo(p.r * 0.28 + p.r * 0.11, p.r * 0.25);
+      ctx.arc(p.r * 0.28, p.r * 0.25, p.r * 0.11, 0, Math.PI * 2);
+      ctx.moveTo(p.r * 0.05 + p.r * 0.07, -p.r * 0.5);
+      ctx.arc(p.r * 0.05, -p.r * 0.5, p.r * 0.07, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      }
+      // cracks spread as it takes hits
+      var n = Math.round((1 - p.hp / p.maxHp) * p.cracks.length);
+      ctx.strokeStyle = C.crack;
+      ctx.lineWidth = 2;
+      for (var k = 0; k < n; k++) {
+        var line = p.cracks[k];
+        ctx.beginPath();
+        for (var m = 0; m < line.length; m++) {
+          var px = line[m][0] * p.r, py = line[m][1] * p.r;
+          if (m === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawShip() {
+      var s = ship;
+      if (s.state === "dead") return;
+      if (s.hurt > 0 && Math.floor(s.hurt * 10) % 2 === 0) return;
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      if (s.angle) ctx.rotate(s.angle);
+      if (s.state === "burning") ctx.globalAlpha = 0.6 + Math.random() * 0.4;
+      if (fancy()) {
+        var art = window.ggArt, boost = s.state === "landing" && land ? 1 + 1.6 * Math.max(0, 1 - land.t / 0.7) : 1;
+        var fl = (calm ? 1 : 0.75 + Math.random() * 0.5) * boost;
+        ctx.globalCompositeOperation = "lighter";
+        var g = ctx.createRadialGradient(0, 22, 0, 0, 22, 10 * fl);
+        g.addColorStop(0, "rgba(255,210,120,0.85)");
+        g.addColorStop(1, "rgba(255,120,40,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 22, 10 * fl, 0, Math.PI * 2); ctx.fill();
+        ctx.globalCompositeOperation = "source-over";
+        if (muzzle > 0) {
+          ctx.fillStyle = C.shot;
+          ctx.globalAlpha = muzzle / 0.05;
+          ctx.beginPath(); ctx.arc(0, -22, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = s.state === "burning" ? 0.8 : 1;
+        }
+        art.draw(ctx, art.ship(), 0, 0, 42, 0);
+        if (s.shield > 0) {
+          ctx.strokeStyle = C.shield;
+          ctx.globalAlpha = s.shield < 1.5 && Math.floor(s.shield * 8) % 2 === 0 ? 0.3 : 0.85;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
       if (muzzle > 0) {
         ctx.fillStyle = C.shot;
         ctx.globalAlpha = muzzle / 0.05;
-        ctx.beginPath(); ctx.arc(0, -22, 4, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = s.state === "burning" ? 0.8 : 1;
+        ctx.beginPath(); ctx.arc(0, -20, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
       }
-      art.draw(ctx, art.ship(), 0, 0, 42, 0);
+      var flicker = calm ? 1 : 0.75 + Math.random() * 0.5;
+      if (s.state === "landing" && land) flicker *= 1 + 1.6 * Math.max(0, 1 - land.t / 0.7);
+      ctx.fillStyle = C.shot;
+      ctx.beginPath(); ctx.moveTo(-5, 12); ctx.lineTo(0, 12 + 12 * flicker); ctx.lineTo(5, 12); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = C.shade;
+      ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(16, 10); ctx.lineTo(16, 14); ctx.lineTo(0, 9); ctx.lineTo(-16, 14); ctx.lineTo(-16, 10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = C.ship;
+      ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(6, -2); ctx.lineTo(6, 13); ctx.lineTo(-6, 13); ctx.lineTo(-6, -2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = C.cockpit;
+      ctx.beginPath(); ctx.ellipse(0, -4, 2.6, 5, 0, 0, Math.PI * 2); ctx.fill();
       if (s.shield > 0) {
         ctx.strokeStyle = C.shield;
         ctx.globalAlpha = s.shield < 1.5 && Math.floor(s.shield * 8) % 2 === 0 ? 0.3 : 0.85;
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
       }
       ctx.restore();
-      return;
     }
-    if (muzzle > 0) {
-      ctx.fillStyle = C.shot;
-      ctx.globalAlpha = muzzle / 0.05;
-      ctx.beginPath(); ctx.arc(0, -20, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 1;
-    }
-    var flicker = calm ? 1 : 0.75 + Math.random() * 0.5;
-    if (s.state === "landing" && land) flicker *= 1 + 1.6 * Math.max(0, 1 - land.t / 0.7);
-    ctx.fillStyle = C.shot;
-    ctx.beginPath(); ctx.moveTo(-5, 12); ctx.lineTo(0, 12 + 12 * flicker); ctx.lineTo(5, 12); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = C.shade;
-    ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(16, 10); ctx.lineTo(16, 14); ctx.lineTo(0, 9); ctx.lineTo(-16, 14); ctx.lineTo(-16, 10); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = C.ship;
-    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(6, -2); ctx.lineTo(6, 13); ctx.lineTo(-6, 13); ctx.lineTo(-6, -2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = C.cockpit;
-    ctx.beginPath(); ctx.ellipse(0, -4, 2.6, 5, 0, 0, Math.PI * 2); ctx.fill();
-    if (s.shield > 0) {
-      ctx.strokeStyle = C.shield;
-      ctx.globalAlpha = s.shield < 1.5 && Math.floor(s.shield * 8) % 2 === 0 ? 0.3 : 0.85;
+
+    function drawDrop(d) {
+      var color = d.type === "triple" ? C.shot : C.shield;
+      var pulse = calm ? 1 : 1 + Math.sin(d.t * 6) * 0.12;
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      ctx.strokeStyle = color;
       ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.stroke();
-      ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(0, 0, 9 * pulse, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = color;
+      if (d.type === "triple") {
+        ctx.fillRect(-4.5, -3, 2, 6); ctx.fillRect(-1, -4, 2, 8); ctx.fillRect(2.5, -3, 2, 6);
+      } else {
+        ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
-    ctx.restore();
-  }
 
-  function drawDrop(d) {
-    var color = d.type === "triple" ? C.shot : C.shield;
-    var pulse = calm ? 1 : 1 + Math.sin(d.t * 6) * 0.12;
-    ctx.save();
-    ctx.translate(d.x, d.y);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0, 0, 9 * pulse, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = color;
-    if (d.type === "triple") {
-      ctx.fillRect(-4.5, -3, 2, 6); ctx.fillRect(-1, -4, 2, 8); ctx.fillRect(2.5, -3, 2, 6);
-    } else {
-      ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function draw() {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    if (shakeTime > 0) {
-      var m = shakeMag * (shakeTime > 0.1 ? 1 : shakeTime / 0.1);
-      ctx.translate((Math.random() * 2 - 1) * m, (Math.random() * 2 - 1) * m);
-    }
-    drops.forEach(drawDrop);
-    var art = fancy() ? window.ggArt : null;
-    rocks.forEach(function (r) {
+    function draw() {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (shakeTime > 0) {
+        var m = shakeMag * (shakeTime > 0.1 ? 1 : shakeTime / 0.1);
+        ctx.translate((Math.random() * 2 - 1) * m, (Math.random() * 2 - 1) * m);
+      }
+      drops.forEach(drawDrop);
+      var art = fancy() ? window.ggArt : null;
+      rocks.forEach(function (r) {
+        if (art) {
+          var sr = pick(art.rocksSmall, r.art);
+          art.draw(ctx, sr, r.x, r.y, r.r * 2.5, r.rot);
+          if (r.flash > 0) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.55; art.draw(ctx, sr, r.x, r.y, r.r * 2.5, r.rot); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
+          return;
+        }
+        polygon(r.x, r.y, r.r, r.rot, r.points);
+        ctx.fillStyle = r.flash > 0 ? C.edge : C.rock;
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = C.edge;
+        ctx.stroke();
+        ctx.restore();
+      });
+      // shots go behind the project rocks, so the autopilot's look like they fly past
+      ctx.fillStyle = C.shot;
       if (art) {
-        var sr = pick(art.rocksSmall, r.art);
-        art.draw(ctx, sr, r.x, r.y, r.r * 2.5, r.rot);
-        if (r.flash > 0) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.55; art.draw(ctx, sr, r.x, r.y, r.r * 2.5, r.rot); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
-        return;
+        bullets.forEach(function (b) {
+          art.draw(ctx, b.mine ? art.bolt : art.boltAuto, b.x, b.y - 2, 7, b.vx ? Math.atan2(b.vx, -b.vy) : 0);
+        });
+      } else {
+        bullets.forEach(function (b) { ctx.fillRect(b.x - 1.5, b.y - 7, 3, 11); });
       }
-      polygon(r.x, r.y, r.r, r.rot, r.points);
-      ctx.fillStyle = r.flash > 0 ? C.edge : C.rock;
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = C.edge;
-      ctx.stroke();
-      ctx.restore();
-    });
-    // shots go behind the project rocks, so the autopilot's look like they fly past
-    ctx.fillStyle = C.shot;
-    if (art) {
-      bullets.forEach(function (b) {
-        art.draw(ctx, b.mine ? art.bolt : art.boltAuto, b.x, b.y - 2, 7, b.vx ? Math.atan2(b.vx, -b.vy) : 0);
+      projects.forEach(drawProject);
+      chunks.forEach(function (c) {
+        ctx.globalAlpha = Math.max(0, Math.min(1, c.life * 1.5));
+        if (art) { art.draw(ctx, pick(art.rocksSmall, c.art), c.x, c.y, c.r * 2.6, c.rot); ctx.globalAlpha = 1; return; }
+        polygon(c.x, c.y, c.r, c.rot, c.points);
+        ctx.fillStyle = C.rock;
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = C.edge;
+        ctx.stroke();
+        ctx.restore();
       });
-    } else {
-      bullets.forEach(function (b) { ctx.fillRect(b.x - 1.5, b.y - 7, 3, 11); });
-    }
-    projects.forEach(drawProject);
-    chunks.forEach(function (c) {
-      ctx.globalAlpha = Math.max(0, Math.min(1, c.life * 1.5));
-      if (art) { art.draw(ctx, pick(art.rocksSmall, c.art), c.x, c.y, c.r * 2.6, c.rot); ctx.globalAlpha = 1; return; }
-      polygon(c.x, c.y, c.r, c.rot, c.points);
-      ctx.fillStyle = C.rock;
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = C.edge;
-      ctx.stroke();
-      ctx.restore();
-    });
-    smoke.forEach(function (m) {
-      var f = Math.max(0, m.life / m.max);
-      ctx.globalAlpha = m.kind === "fire" ? f : f * 0.45;
-      ctx.fillStyle = m.kind === "fire" ? (f > 0.5 ? "#FFD34D" : "#FF8A3D") : C.edge;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
-    rings.forEach(function (rg) {
-      ctx.globalAlpha = Math.max(0, rg.life / (rg.max || 0.6));
-      ctx.strokeStyle = rg.color || C.shot;
-      ctx.lineWidth = rg.width || 3;
-      ctx.beginPath();
-      ctx.ellipse(rg.x, rg.y, rg.r, rg.r * (rg.sy || 1), 0, 0, Math.PI * 2);
-      ctx.stroke();
-    });
-    ctx.globalAlpha = 1;
-    glints.forEach(function (g) {
-      var k = 1 - g.life / g.max, z = g.size * Math.sin(Math.PI * k);
-      ctx.fillStyle = g.color;
-      ctx.beginPath();
-      ctx.moveTo(g.x, g.y - z);
-      ctx.quadraticCurveTo(g.x, g.y, g.x + z, g.y);
-      ctx.quadraticCurveTo(g.x, g.y, g.x, g.y + z);
-      ctx.quadraticCurveTo(g.x, g.y, g.x - z, g.y);
-      ctx.quadraticCurveTo(g.x, g.y, g.x, g.y - z);
-      ctx.fill();
-    });
-    sparks.forEach(function (s) {
-      ctx.globalAlpha = Math.max(0, Math.min(1, s.life * 2));
-      ctx.fillStyle = s.color;
-      ctx.fillRect(s.x - 1.5, s.y - 1.5, 3, 3);
-    });
-    ctx.globalAlpha = 1;
-    if (art) {
-      ctx.globalCompositeOperation = "lighter";
-      impacts.forEach(function (m) {
-        ctx.globalAlpha = Math.min(1, m.life / 0.1);
-        art.draw(ctx, art.burst, m.x, m.y, 14 + (0.16 - m.life) * 60, 0);
+      smoke.forEach(function (m) {
+        var f = Math.max(0, m.life / m.max);
+        ctx.globalAlpha = m.kind === "fire" ? f : f * 0.45;
+        ctx.fillStyle = m.kind === "fire" ? (f > 0.5 ? "#FFD34D" : "#FF8A3D") : C.edge;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.size, 0, Math.PI * 2);
+        ctx.fill();
       });
       ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = "source-over";
-    }
-    if (!window.ggWarping) drawShip();
-  }
-
-  // ---------- Loop ----------
-  function frame(now) {
-    raf = 0;
-    var dt = Math.min((now - last) / 1000 || 0, 0.05);
-    last = now;
-    update(dt);
-    draw();
-    if (running()) raf = requestAnimationFrame(frame);
-  }
-  function running() { return !calm && visible && !document.hidden; }
-  function kick() {
-    if (!raf && running()) { last = performance.now(); raf = requestAnimationFrame(frame); }
-  }
-
-  // ---------- Input ----------
-  function takeOver() {
-    if (attack) return;
-    control = "player";
-    lastInput = performance.now();
-    if (!hintFaded && hint) {
-      hintFaded = true;
-      setTimeout(function () { hint.classList.add("is-faded"); }, 2500);
-    }
-  }
-
-  field.addEventListener("pointermove", function (e) {
-    if (e.pointerType !== "mouse") return;
-    var rect = field.getBoundingClientRect();
-    pointer.inside = true;
-    pointer.x = e.clientX - rect.left;
-    pointer.y = e.clientY - rect.top;
-    takeOver();
-  });
-  field.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") pointer.inside = false; });
-
-  // Phones: tap anywhere on the field to fly there (a drag still scrolls the page)
-  var tapStart = null;
-  field.addEventListener("pointerdown", function (e) {
-    if (e.pointerType === "mouse") return;
-    tapStart = { x: e.clientX, y: e.clientY, t: performance.now() };
-  });
-  field.addEventListener("pointerup", function (e) {
-    if (e.pointerType === "mouse" || !tapStart) return;
-    var moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
-    var quick = performance.now() - tapStart.t < 500;
-    tapStart = null;
-    if (moved > 10 || !quick || (e.target.closest && e.target.closest("a"))) return;
-    var rect = field.getBoundingClientRect();
-    pointer.inside = true;
-    pointer.x = e.clientX - rect.left;
-    pointer.y = e.clientY - rect.top - 34; // the ship's nose lands on your finger
-    takeOver();
-    kick();
-  });
-  field.addEventListener("pointercancel", function () { tapStart = null; });
-
-  var KEYMAP = { a: "left", A: "left", d: "right", D: "right", w: "up", W: "up", s: "down", S: "down" };
-  function typing(el) {
-    return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
-  }
-  window.addEventListener("keydown", function (e) {
-    var k = KEYMAP[e.key];
-    if (!k || !visible || typing(document.activeElement) || e.ctrlKey || e.metaKey || e.altKey) return;
-    keys[k] = true;
-    takeOver();
-  });
-  window.addEventListener("keyup", function (e) {
-    var k = KEYMAP[e.key];
-    if (k) keys[k] = false;
-    if (k) lastInput = performance.now();
-  });
-  window.addEventListener("blur", function () { keys = {}; });
-
-  function startAttack(p) {
-    if (calm) { crack(p); draw(); return; }
-    if (ship.state !== "alive" || window.ggWarping) { pending = p; kick(); return; }
-    var tx = p.x, ty = Math.min(H - 40, p.y + p.r + 110);
-    var dist = Math.hypot(tx - ship.x, ty - ship.y);
-    attack = { p: p, fx: ship.x, fy: ship.y, tx: tx, ty: ty, t: 0, dur: Math.min(0.75, 0.3 + dist / 1400), after: 1.4 };
-    control = "auto";
-    kick();
-  }
-
-  function bindRocks() {
-    projects.forEach(function (p) {
-      p.el.querySelector(".rock__link").addEventListener("click", function (e) {
-        // a shrunk tag grows back first; a big card goes to the project
-        if (p.open && p.el.classList.contains("is-compact")) { e.preventDefault(); focusCard(p); return; }
-        if (p.open) return;
-        e.preventDefault();
-        if (attack && attack.p === p) return;
-        startAttack(p);
+      rings.forEach(function (rg) {
+        ctx.globalAlpha = Math.max(0, rg.life / (rg.max || 0.6));
+        ctx.strokeStyle = rg.color || C.shot;
+        ctx.lineWidth = rg.width || 3;
+        ctx.beginPath();
+        ctx.ellipse(rg.x, rg.y, rg.r, rg.r * (rg.sy || 1), 0, 0, Math.PI * 2);
+        ctx.stroke();
       });
-    });
-  }
-
-  // after the secret: put the ship back on its spot, ready to land
-  window.ggShipPark = function () {
-    if (!ship) return;
-    layout();
-    if (ship.state !== "alive" && ship.state !== "landing") { ship.state = "alive"; ship.angle = 0; ship.hurt = 0; }
-    attack = null;
-    ship.y = shipHome();
-    ship.x = clearSpot();
-  };
-
-  // where the ship is on screen, so the warp jump can start from it
-  window.ggShipPosition = function () {
-    var rect = field.getBoundingClientRect();
-    if (!ship || rect.bottom < 0 || rect.top > innerHeight) return null;
-    return { x: rect.left + ship.x, y: rect.top + ship.y };
-  };
-
-  document.addEventListener("themechange", function () { readColours(); draw(); });
-  document.addEventListener("gfxchange", function () { draw(); });
-  document.addEventListener("visibilitychange", kick);
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver(function (entries) {
-      visible = entries[0].isIntersecting;
-      kick();
-    }, { threshold: 0.05 }).observe(field);
-  }
-  var resizeTimer = 0;
-  window.addEventListener("resize", function () {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () {
-      var wasNarrow = W < 760;
-      var nowNarrow = field.getBoundingClientRect().width < 760;
-      if (wasNarrow !== nowNarrow) {
-        projects.forEach(function (p) { p.fx = null; p.fy = null; });
-        field.style.removeProperty("--rock-size");
-        field.classList.remove("field--tight");
+      ctx.globalAlpha = 1;
+      glints.forEach(function (g) {
+        var k = 1 - g.life / g.max, z = g.size * Math.sin(Math.PI * k);
+        ctx.fillStyle = g.color;
+        ctx.beginPath();
+        ctx.moveTo(g.x, g.y - z);
+        ctx.quadraticCurveTo(g.x, g.y, g.x + z, g.y);
+        ctx.quadraticCurveTo(g.x, g.y, g.x, g.y + z);
+        ctx.quadraticCurveTo(g.x, g.y, g.x - z, g.y);
+        ctx.quadraticCurveTo(g.x, g.y, g.x, g.y - z);
+        ctx.fill();
+      });
+      sparks.forEach(function (s) {
+        ctx.globalAlpha = Math.max(0, Math.min(1, s.life * 2));
+        ctx.fillStyle = s.color;
+        ctx.fillRect(s.x - 1.5, s.y - 1.5, 3, 3);
+      });
+      ctx.globalAlpha = 1;
+      if (art) {
+        ctx.globalCompositeOperation = "lighter";
+        impacts.forEach(function (m) {
+          ctx.globalAlpha = Math.min(1, m.life / 0.1);
+          art.draw(ctx, art.burst, m.x, m.y, 14 + (0.16 - m.life) * 60, 0);
+        });
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
       }
-      layout();
-    }, 100);
-  });
-  // coming back with the browser's Back button: show cracked rocks as they were
-  window.addEventListener("pageshow", function (e) { if (e.persisted) { layout(); kick(); } });
+      if (!window.ggWarping) drawShip();
+    }
 
-  // ---------- Start ----------
-  readColours();
-  setupProjects();
-  bindRocks();
-  layout();
-  if (window.ggWarping) ship.x = clearSpot(); // where the warp ship will land
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
-    var anyOpen = projects.some(function (p) { return p.open; });
-    if (W < 760 && !anyOpen) projects.forEach(function (p) { p.fx = null; p.fy = null; });
+    // ---------- Loop ----------
+    function frame(now) {
+      raf = 0;
+      var dt = Math.min((now - last) / 1000 || 0, 0.05);
+      last = now;
+      update(dt);
+      draw();
+      if (running()) raf = requestAnimationFrame(frame);
+    }
+    function running() { return !calm && !dead && visible && !document.hidden; }
+    function kick() {
+      if (!raf && running()) { last = performance.now(); raf = requestAnimationFrame(frame); }
+    }
+
+    // ---------- Input ----------
+    function takeOver() {
+      if (attack) return;
+      control = "player";
+      lastInput = performance.now();
+      if (!hintFaded && hint) {
+        hintFaded = true;
+        setTimeout(function () { hint.classList.add("is-faded"); }, 2500);
+      }
+    }
+
+    field.addEventListener("pointermove", function (e) {
+      if (e.pointerType !== "mouse") return;
+      var rect = field.getBoundingClientRect();
+      pointer.inside = true;
+      pointer.x = e.clientX - rect.left;
+      pointer.y = e.clientY - rect.top;
+      takeOver();
+    });
+    field.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") pointer.inside = false; });
+
+    // Phones: tap anywhere on the field to fly there (a drag still scrolls the page)
+    var tapStart = null;
+    field.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse") return;
+      tapStart = { x: e.clientX, y: e.clientY, t: performance.now() };
+    });
+    field.addEventListener("pointerup", function (e) {
+      if (e.pointerType === "mouse" || !tapStart) return;
+      var moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+      var quick = performance.now() - tapStart.t < 500;
+      tapStart = null;
+      if (moved > 10 || !quick || (e.target.closest && e.target.closest("a"))) return;
+      var rect = field.getBoundingClientRect();
+      pointer.inside = true;
+      pointer.x = e.clientX - rect.left;
+      pointer.y = e.clientY - rect.top - 34; // the ship's nose lands on your finger
+      takeOver();
+      kick();
+    });
+    field.addEventListener("pointercancel", function () { tapStart = null; });
+
+    var KEYMAP = { a: "left", A: "left", d: "right", D: "right", w: "up", W: "up", s: "down", S: "down" };
+    function typing(el) {
+      return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+    }
+    on(window, "keydown", function (e) {
+      var k = KEYMAP[e.key];
+      if (!k || !visible || typing(document.activeElement) || e.ctrlKey || e.metaKey || e.altKey) return;
+      keys[k] = true;
+      takeOver();
+    });
+    on(window, "keyup", function (e) {
+      var k = KEYMAP[e.key];
+      if (k) keys[k] = false;
+      if (k) lastInput = performance.now();
+    });
+    on(window, "blur", function () { keys = {}; });
+
+    function startAttack(p) {
+      if (calm) { crack(p); draw(); return; }
+      if (ship.state !== "alive" || window.ggWarping) { pending = p; kick(); return; }
+      var tx = p.x, ty = Math.min(H - 40, p.y + p.r + 110);
+      var dist = Math.hypot(tx - ship.x, ty - ship.y);
+      attack = { p: p, fx: ship.x, fy: ship.y, tx: tx, ty: ty, t: 0, dur: Math.min(0.75, 0.3 + dist / 1400), after: 1.4 };
+      control = "auto";
+      lastInput = performance.now(); // a click counts as playing, so the sound stays up afterwards
+      kick();
+    }
+
+    function bindRocks() {
+      projects.forEach(function (p) {
+        p.el.querySelector(".rock__link").addEventListener("click", function (e) {
+          // a shrunk tag grows back first; a big card goes to the project
+          if (p.open && p.el.classList.contains("is-compact")) { e.preventDefault(); focusCard(p); return; }
+          if (p.open) return;
+          e.preventDefault();
+          if (attack && attack.p === p) return;
+          startAttack(p);
+        });
+      });
+    }
+
+    // after the secret: put the ship back on its spot, ready to land
+    window.ggShipPark = function () {
+      if (!ship) return;
+      layout();
+      if (ship.state !== "alive" && ship.state !== "landing") { ship.state = "alive"; ship.angle = 0; ship.hurt = 0; }
+      attack = null;
+      ship.y = shipHome();
+      ship.x = clearSpot();
+    };
+
+    // where the ship is on screen, so the warp jump can start from it
+    window.ggShipPosition = function () {
+      var rect = field.getBoundingClientRect();
+      if (!ship || rect.bottom < 0 || rect.top > innerHeight) return null;
+      return { x: rect.left + ship.x, y: rect.top + ship.y };
+    };
+
+    on(document, "themechange", function () { readColours(); draw(); });
+    on(document, "gfxchange", function () { draw(); });
+    on(document, "visibilitychange", kick);
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (entries) {
+        visible = entries[0].isIntersecting;
+        kick();
+      }, { threshold: 0.05 });
+      io.observe(field);
+      offs.push(function () { io.disconnect(); });
+    }
+    var resizeTimer = 0;
+    on(window, "resize", function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        var wasNarrow = W < 760;
+        var nowNarrow = field.getBoundingClientRect().width < 760;
+        if (wasNarrow !== nowNarrow) {
+          projects.forEach(function (p) { p.fx = null; p.fy = null; });
+          field.style.removeProperty("--rock-size");
+          field.classList.remove("field--tight");
+        }
+        layout();
+      }, 100);
+    });
+    // coming back with the browser's Back button: show cracked rocks as they were
+    on(window, "pageshow", function (e) { if (e.persisted) { layout(); kick(); } });
+
+    // ---------- Start ----------
+    readColours();
+    setupProjects();
+    bindRocks();
     layout();
-    if (window.ggWarping && ship.state === "alive") ship.x = clearSpot();
-  });
-  kick();
+    if (window.ggWarping) ship.x = clearSpot(); // where the warp ship will land
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
+      var anyOpen = projects.some(function (p) { return p.open; });
+      if (W < 760 && !anyOpen) projects.forEach(function (p) { p.fx = null; p.fy = null; });
+      layout();
+      if (window.ggWarping && ship.state === "alive") ship.x = clearSpot();
+    });
+    kick();
+
+    return function stop() {
+      dead = true;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      clearTimeout(resizeTimer);
+      offs.forEach(function (off) { off(); });
+      delete window.ggShipLand;
+      delete window.ggShipPark;
+      delete window.ggShipPosition;
+    };
+  }
+
+  if (window.ggPages) window.ggPages.page(start);
+  else start();
 })();

@@ -234,6 +234,11 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   letter-spacing: 0.01em;
 }
 .wordmark:hover { color: var(--ink); }
+.wordmark { display: inline-flex; align-items: center; gap: 0.6rem; }
+.wordmark__logo { display: block; width: 30px; height: 30px; flex: none; image-rendering: pixelated; }
+/* the home page already shows the name big, so the header keeps just the logo */
+.home .wordmark__name { display: none; }
+#main:focus { outline: none; }
 .site-nav ul {
   display: flex;
   gap: clamp(1rem, 3vw, 2rem);
@@ -1429,7 +1434,8 @@ html.menu-open { overflow: hidden; }
   .skills div { grid-template-columns: 1fr; gap: 0.4rem; }
   .skills dt { padding-top: 0; }
   .site-header__inner { min-height: 3.5rem; }
-  .wordmark { font-size: 1rem; }
+  .wordmark { font-size: 1rem; gap: 0.5rem; }
+  .wordmark__logo { width: 26px; height: 26px; }
   .site-nav ul { gap: 0.9rem; }
   .site-header__end { gap: 0.9rem; }
   .site-nav a { font-size: 0.95rem; }
