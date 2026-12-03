@@ -59,7 +59,7 @@
   function drawPortal(ctx, x, y, r, spin, dark, red) {
     if (r <= 0.5) return;
     var P = palette(red), art = window.ggArt;
-    if (art && art.detailed() && art.portal) { portalArt(ctx, art, x, y, r, spin, dark, P); return; }
+    if (art && art.detailed() && art.portal) { portalArt(ctx, art, x, y, r, spin, dark, P); portalSparks(ctx, x, y, r, P, dark, true); return; }
     var g = ctx.createRadialGradient(x, y, 0, x, y, r);
     if (P) {
       g.addColorStop(0, "rgba(" + P.core + ",0.95)");
@@ -93,7 +93,54 @@
       ctx.stroke();
     }
     ctx.restore();
+    portalSparks(ctx, x, y, r, P, dark, false);
   }
+
+  // Sparks around a portal: most get pulled in, spiralling with the swirl, and
+  // every fourth one flies off the rim. Worked out from the clock, so every
+  // portal on screen gets its own without keeping any state. Detailed graphics
+  // draw them as square pixels, simple graphics as round dots.
+  function frac(v) { return v - Math.floor(v); }
+  function portalSparks(ctx, x, y, r, P, dark, pixel) {
+    if (calm || r < 8) return;
+    var t = performance.now() / 1000, n = Math.round(clamp(r / 2.2, 14, 44));
+    var hot = P ? (dark ? P.core : P.edge) : dark ? "225,250,255" : "39,71,201";
+    var mid = P ? (dark ? P.mid : P.edge) : dark ? "110,220,255" : "46,127,224";
+    ctx.save();
+    if (dark) ctx.globalCompositeOperation = "lighter";
+    for (var i = 0; i < n; i++) {
+      var h1 = frac(Math.sin(i * 12.9898) * 43758.5453), h2 = frac(Math.sin(i * 78.233) * 24634.6345);
+      var out = i % 4 === 0, alpha, sz;
+      // where it is now, and a moment ago for its little trail
+      var spot = function (dt) {
+        var u = frac((t - dt) * (out ? 0.8 : 0.45) + h1), ang, rad;
+        if (out) { ang = h2 * Math.PI * 2 + (t - dt) * 0.3; rad = r * (1.0 + 0.9 * u); }
+        else { ang = h2 * Math.PI * 2 - u * 2.8 - (t - dt) * 0.25; rad = r * (2.0 - 1.45 * u); }
+        return { x: x + Math.cos(ang) * rad, y: y + Math.sin(ang) * rad * 0.92, u: u };
+      };
+      var a = spot(0), b = spot(0.05);
+      alpha = Math.sin(a.u * Math.PI) * (dark ? 1 : 0.85);
+      sz = Math.max(pixel ? 3 : 2.2, r * (out ? 0.06 : 0.045)) * (out ? 1 - a.u * 0.45 : 0.55 + a.u * 0.45);
+      var ink = i % 3 ? mid : hot;
+      if (b.u > a.u) b = a; // just wrapped round: no trail this frame
+      if (pixel) {
+        var q = Math.max(3, Math.round(sz));
+        ctx.fillStyle = "rgba(" + ink + "," + alpha * 0.4 + ")";
+        ctx.fillRect(Math.round(b.x - q / 2), Math.round(b.y - q / 2), q, q);
+        ctx.fillStyle = "rgba(" + ink + "," + alpha + ")";
+        ctx.fillRect(Math.round(a.x - q / 2), Math.round(a.y - q / 2), q, q);
+      } else {
+        ctx.strokeStyle = "rgba(" + ink + "," + alpha * 0.5 + ")";
+        ctx.lineWidth = sz * 0.7;
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(a.x, a.y); ctx.stroke();
+        ctx.fillStyle = "rgba(" + ink + "," + alpha + ")";
+        ctx.beginPath(); ctx.arc(a.x, a.y, sz * 0.55, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
 
   // Detailed graphics: the pixel-art vortex turning inward, a wispy edge turning
   // the other way over it, and a soft halo around both
@@ -112,9 +159,10 @@
     art.draw(ctx, art.tinted(art.portal, P), 0, 0, r * 2.1, 0);
     ctx.restore();
     if (dark) ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = dark ? 0.55 : 0.4;
+    var beat = Math.sin(performance.now() / 1000 * 5); // the rim breathes
+    ctx.globalAlpha = (dark ? 0.55 : 0.4) * (0.85 + 0.15 * beat);
     ctx.rotate(spin * 0.17);
-    art.draw(ctx, art.tinted(art.portalEdge, P), 0, 0, r * 2.4, 0);
+    art.draw(ctx, art.tinted(art.portalEdge, P), 0, 0, r * 2.4 * (1 + 0.04 * beat), 0);
     ctx.restore();
   }
 
