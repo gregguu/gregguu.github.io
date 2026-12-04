@@ -87,6 +87,14 @@
     - "Le terminal est gardé. Jouez au pirate là-dedans et SystemBuddy riposte, et il en dit trop quand il le fait."
     - "Essayez de pénétrer dans le terminal. Regardez les fichiers cachés, balayez-le, forcez une connexion. SystemBuddy laisse toujours échapper quelque chose."
 
+- id: injection
+  tips:
+    - "In the terminal, secrets/ belongs to root. Read the manual pages, young pilot. One of them admits more than it should."
+    - "Nobody reads man pages. That's exactly why you should. Try man ping in the terminal."
+  fr:
+    - "Dans le terminal, secrets/ appartient à root. Lisez les pages de manuel, jeune pilote. L’une d’elles en avoue plus qu’elle ne devrait."
+    - "Personne ne lit les pages de manuel. C’est justement pour ça qu’il faut le faire. Essayez man ping dans le terminal."
+
 - id: vault
   tips:
     - "There is a vault on this site that no page links to. The robots know where it is."

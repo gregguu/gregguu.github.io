@@ -18,6 +18,11 @@
  *   su, ssh, sudo su    brute-force protection: three tries, then a lockout
  *   nmap                intrusion prevention: the scan slows to a crawl, then it's blocked
  *   wget, curl, ./x     malware scanning: the file goes straight to quarantine
+ * The second challenge: secrets/ belongs to root. ping runs as root and hands
+ * its host straight to the shell (man ping admits it), so a command injection
+ * like  ping x; ls secrets  reads it. The first time, SystemBuddy gives up and
+ * opens secrets/ for good: one file per secret on the site, and a second flag.
+ *
  * Each one logs an incident and ends by letting slip a hint about one of the
  * site's secrets. The second time, SystemBuddy just warns and repeats the hint.
  * SystemBuddy himself (buddy.js) pops up at the terminal's corner for each
@@ -38,6 +43,7 @@
 
   function sfx(name, opt) { if (window.ggSound) window.ggSound.play(name, opt); }
   function flagged() { try { return !!localStorage.getItem("gg-flag"); } catch (e) { return false; } }
+  function opened() { try { return !!localStorage.getItem("gg-secrets"); } catch (e) { return false; } } // secrets/ unlocked
   function go(href) { close(); if (window.ggPages) window.ggPages.go(href); else location.href = href; }
 
   // ---------- output ----------
@@ -91,6 +97,7 @@
         "  ping <host>   is it up?",
         "  theme         switch day and night",
         "  bonjour       en français, s'il vous plaît",
+        "  man <cmd>     read a command's manual",
         "  history, date, echo, clear, exit",
         "  sudo hire-gregory"
       ] : [
@@ -105,11 +112,14 @@
         "  ping <hôte>   est-ce que ça répond?",
         "  theme         passer du jour à la nuit",
         "  hello         back to English",
+        "  man <cmd>     lire le manuel d’une commande",
         "  history, date, echo, effacer, quitter",
         "  sudo hire-gregory"
       ]);
     },
     whoami: function () {
+      if (flagged() && opened()) return line(L("root (both flags captured. SystemBuddy is impressed.)", "root (les deux drapeaux capturés. SystemBuddy est impressionné.)"));
+      if (opened()) return line(L("guest (but ping does whatever you tell it)", "invité (mais ping fait tout ce que vous lui dites)"));
       line(flagged() ? L("root (you captured the flag. respect.)", "root (vous avez capturé le drapeau. respect.)")
         : incident() || caught() ? L("guest (on SystemBuddy's watch list)", "invité (sur la liste de surveillance de SystemBuddy)") : L("guest", "invité"));
     },
@@ -117,7 +127,7 @@
     ls: function (args) {
       if (args[0] === "projects" || args[0] === "projects/") return CMDS.projects();
       if (args[0] === "quarantine" || args[0] === "quarantine/") return line(caught("malware") ? L("ls: cannot open directory 'quarantine/': Permission denied (quarantined by SystemBuddy)", "ls" + NB + ": impossible d’ouvrir le dossier 'quarantine/'" + NB + ": permission refusée (mis en quarantaine par SystemBuddy)") : L("ls: cannot access 'quarantine/': No such file or directory", "ls" + NB + ": impossible d’accéder à 'quarantine/'" + NB + ": aucun fichier ou dossier de ce nom"), "err");
-      if (args[0] === "secrets" || args[0] === "secrets/") return line(L("ls: cannot open directory 'secrets/': Permission denied. Ask the wizard.", "ls" + NB + ": impossible d’ouvrir le dossier 'secrets/'" + NB + ": permission refusée. Demandez au sorcier."), "err");
+      if (/^secrets\/?$/.test(args[0] || "")) return opened() ? lsSecrets() : denySecrets("ls");
       var all = args.some(function (a) { return /^-\w*a/.test(a); }); // ls -a, -la, -al...
       line((all ? ".  ..  .env  " : "") + "about.txt  flag.txt  projects/  " + (caught("malware") ? "quarantine/  " : "") + "secrets/  skills.txt");
     },
@@ -145,7 +155,7 @@
       if (f === "flag.txt") return honeypot();
       if (f === ".env") return canary();
       if (/^quarantine\//.test(f)) return line(L("cat: " + f + ": Permission denied (quarantined by SystemBuddy)", "cat" + NB + ": " + f + NB + ": permission refusée (mis en quarantaine par SystemBuddy)"), "err");
-      if (/^secrets\//.test(f)) return line(L("cat: " + f + ": Permission denied", "cat" + NB + ": " + f + NB + ": permission refusée"), "err");
+      if (/^secrets\//.test(f)) return opened() ? catSecret(f) : denySecrets("cat", f);
       line(L("cat: " + f + ": No such file or directory", "cat" + NB + ": " + f + NB + ": aucun fichier ou dossier de ce nom"), "err");
     },
     projects: function () {
@@ -271,7 +281,12 @@
       var url = args.filter(function (a) { return a.charAt(0) !== "-"; })[0] || "";
       malware(((url.split("?")[0].match(/[^/]+$/) || [""])[0]) || "exploit.sh", true);
     },
-    man: function (args) { line(args[0] ? L("No manual entry for " + args[0] + ". Try help.", "Aucune page de manuel pour " + args[0] + ". Essayez aide.") : L("What manual page do you want?", "Quelle page de manuel voulez-vous?")); },
+    man: function (args) {
+      var page = MAN[(args[0] || "").toLowerCase()];
+      if (!args[0]) return line(L("What manual page do you want? Try man ping.", "Quelle page de manuel voulez-vous? Essayez man ping."));
+      if (!page) return line(L("No manual entry for " + args[0] + ". Try help.", "Aucune page de manuel pour " + args[0] + ". Essayez aide."));
+      lines(isFr() ? page[1] : page[0]);
+    },
     uptime: function () { line(L("up 10+ years, 1 user, load average: coffee, coffee, coffee", "en marche depuis plus de 10 ans, 1 utilisateur, charge moyenne" + NB + ": café, café, café")); }
   };
   CMDS.hi = CMDS.hello; CMDS.quit = CMDS.exit; CMDS.cls = CMDS.clear; CMDS.dir = CMDS.ls; CMDS.type = CMDS.cat;
@@ -455,6 +470,109 @@
     ], 400);
   }
 
+  // ---------- secrets/ and the ping bug ----------
+  var MAN = {
+    ping: [[
+      "PING(1)                    SystemBuddy manual",
+      "NAME",
+      "    ping - check whether a host is up",
+      "SYNOPSIS",
+      "    ping <host>",
+      "DESCRIPTION",
+      "    Sends four echo requests to <host>. Runs as root, so it can send raw packets.",
+      "BUGS",
+      "    <host> is handed straight to the shell without being checked.",
+      "    Ticket SB-1042: won't fix, nobody reads man pages."
+    ], [
+      "PING(1)                    Manuel SystemBuddy",
+      "NOM",
+      "    ping - vérifier si un hôte répond",
+      "SYNOPSIS",
+      "    ping <hôte>",
+      "DESCRIPTION",
+      "    Envoie quatre requêtes d’écho à <hôte>. S’exécute en root pour pouvoir envoyer des paquets bruts.",
+      "BOGUES",
+      "    <hôte> est passé directement au shell, sans aucune vérification.",
+      "    Billet SB-1042" + NB + ": ne sera pas corrigé, personne ne lit les pages de manuel."
+    ]],
+    ls: [["LS(1): list what's in a folder. ls -a shows hidden files too. Some folders belong to root."],
+      ["LS(1)" + NB + ": affiche le contenu d’un dossier. ls -a montre aussi les fichiers cachés. Certains dossiers appartiennent à root."]],
+    cat: [["CAT(1): print a file. Some files belong to root, and some are bait."],
+      ["CAT(1)" + NB + ": affiche un fichier. Certains fichiers appartiennent à root, et certains sont des appâts."]],
+    sudo: [["SUDO(8): run a command as root, if you're in the sudoers file. You aren't."],
+      ["SUDO(8)" + NB + ": exécute une commande en root, si vous êtes dans le fichier sudoers. Vous n’y êtes pas."]],
+    ticket: [["TICKET(1): file a ticket with SystemBuddy. It sorts the priority and the team for you."],
+      ["BILLET(1)" + NB + ": ouvre un billet chez SystemBuddy. Il choisit la priorité et l’équipe pour vous."]],
+    man: [["MAN(1): read the manual. More people should."], ["MAN(1)" + NB + ": lire le manuel. Plus de gens devraient le faire."]]
+  };
+  MAN.billet = MAN.ticket;
+
+  var FLAG2 = "3425565f034201013d59434501462c175e02426b031d1258454d"; // the second flag, scrambled with the ticket number
+  function flag2() {
+    var k = "sb-1042", out = "";
+    for (var i = 0; i < FLAG2.length; i += 2) out += String.fromCharCode(parseInt(FLAG2.substr(i, 2), 16) ^ k.charCodeAt((i / 2) % k.length));
+    return out;
+  }
+  function secretFiles() {
+    return (data.secrets || []).filter(function (e) { return e && e.id && e.tips && e.tips.length; });
+  }
+  function denySecrets(cmd, f) {
+    line(cmd === "ls" ? L("ls: cannot open directory 'secrets/': Permission denied (owned by root)", "ls" + NB + ": impossible d’ouvrir le dossier 'secrets/'" + NB + ": permission refusée (appartient à root)")
+      : L("cat: " + f + ": Permission denied (owned by root)", "cat" + NB + ": " + f + NB + ": permission refusée (appartient à root)"), "err");
+    line(L("Only root can read it. Something on this box runs as root, though.", "Seul root peut le lire. Mais quelque chose sur cette machine s’exécute en root."), "dim");
+  }
+  function lsSecrets() {
+    line(["flag.txt"].concat(secretFiles().map(function (e) { return e.id + ".txt"; })).join("  "));
+  }
+  function catSecret(f) {
+    var name = f.replace(/^secrets\//, "").replace(/\.txt$/, "");
+    if (name === "flag") {
+      try { localStorage.setItem("gg-flag2", flag2()); } catch (e) { /* private mode */ }
+      sfx("granted");
+      line(flag2(), "ok");
+      return line(L("Command injection: never hand what someone typed straight to a shell.", "Injection de commande" + NB + ": ne jamais passer ce que quelqu’un a tapé directement à un shell."), "dim");
+    }
+    var hit = secretFiles().filter(function (e) { return e.id === name; })[0];
+    if (!hit) return line(L("cat: " + f + ": No such file or directory", "cat" + NB + ": " + f + NB + ": aucun fichier ou dossier de ce nom"), "err");
+    var list = isFr() && hit.fr && hit.fr.length ? hit.fr : hit.tips;
+    lines(list.map(String));
+  }
+  // what the injected part of a ping runs, as root
+  function asRoot(cmd) {
+    var parts = cmd.trim().split(/\s+/), name = (parts.shift() || "").toLowerCase(), path = (parts[0] || "").replace(/^(\.|~)\//, "");
+    if (!name) return;
+    if (name === "whoami") return line("root");
+    if (name === "id") return line("uid=0(root) gid=0(root) groups=0(root)");
+    if ((name === "ls" || name === "dir") && /^secrets\/?$/.test(path)) return lsSecrets();
+    if ((name === "cat" || name === "type" || name === "less" || name === "more") && /^secrets\//.test(path)) return catSecret(path);
+    if (name === "cat" && /^\/?etc\/shadow$/.test(path)) return line(L("cat: /etc/shadow: nice try. Even root's passwords are hashed.", "cat" + NB + ": /etc/shadow" + NB + ": bel essai. Même les mots de passe de root sont hachés."), "err");
+    var fn = CMDS[name];
+    if (fn) fn(parts); else line(L("sh: " + name + ": not found", "sh" + NB + ": " + name + NB + ": introuvable"), "err");
+  }
+  // ping with a ; && || | $( ) or backticks in it: the injection
+  function injected(text) {
+    var m = text.match(/^ping\s*([^;&|`$]*)(?:;|&&|\|\||\||\$\(|`)\s*([^`)]*)/i);
+    if (!m) return false;
+    var host = m[1].trim() || "localhost", cmd = m[2].trim();
+    // does the injected command reach into secrets/? (the first time, SystemBuddy notices)
+    var reads = /^(ls|dir|cat|type|less|more)\s+(\.\/|~\/)?secrets(\/|$)/i.test(cmd);
+    var steps = [
+      ["PING " + host + ": 56 data bytes", "dim", null, 300],
+      ["64 bytes from " + host + ": icmp_seq=0 time=" + (8 + Math.random() * 14).toFixed(1) + " ms", null, null, 300],
+      [null, null, function () { asRoot(cmd); }, 600]
+    ];
+    if (reads && !opened()) steps = steps.concat([ // it worked: he notices, then gives in
+      [null, null, as("aha", L("Wait. ping did WHAT?", "Attends. ping a fait QUOI?"), function () {
+        sfx("aha");
+        try { localStorage.setItem("gg-secrets", "1"); } catch (e) { /* private mode */ }
+      }), 1200],
+      [L("Command injection through ping. Ticket SB-1042 said nobody reads man pages.", "Injection de commande par ping. Le billet SB-1042 disait que personne ne lit les pages de manuel."), "sb", as("worried", L("Somebody read it.", "Quelqu’un l’a lu.")), 1300],
+      [L("Fine. secrets/ is yours now, no ping needed. There's a flag in there too.", "Très bien. secrets/ est à vous maintenant, sans ping. Il y a un drapeau là-dedans aussi."), "sb", as("smile", L("You earned it.", "Vous l’avez mérité."), function () { sfx("success"); budBye(2800); })]
+    ]);
+    slowly(steps, 300);
+    return true;
+  }
+
   // ---------- the other traps ----------
   // which ones have gone off this visit, and the incident each one opened
   var TRAPS = "gg-sb-traps";
@@ -572,6 +690,7 @@
     hist.push(text); hi = hist.length;
     var parts = text.split(/\s+/), name = parts.shift().toLowerCase();
     if (name === "rm" && /-rf/.test(text) && /\//.test(text)) return CMDS.sudo(["rm", "-rf"]);
+    if (name === "ping" && injected(text)) return;
     if (/^\.\/./.test(name)) return malware(name, false); // ./exploit.sh
     if (/^(bash|sh|zsh|python3?|node|perl|ruby)$/.test(name) && parts[0]) return malware(parts[0], false);
     var fn = CMDS[name];
