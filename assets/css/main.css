@@ -1841,10 +1841,53 @@ html.warp-arriving body { visibility: hidden; }
 .term__line--err { color: #FF8A8A; }
 .term__line--ok { color: #7EE2A8; }
 .term__line--logo { color: #F5C451; }
+/* SystemBuddy speaking: its name as a baby-blue badge (red when it's an alert) */
+.term__sb { display: inline-block; padding: 0 0.45em; border-radius: 3px; background: #8FCBF5; color: #0B1424; font-size: 0.85em; font-weight: 700; line-height: 1.5; }
+.term__line--alert { color: #FFB3B3; }
+.term__line--alert .term__sb { background: #FF6B6B; color: #2A0A0A; }
+
+/* The honeypot: flag.txt sets off a SystemBuddy alert inside the terminal */
+.term.is-alarm { animation: term-alarm 0.6s ease-in-out 2; }
+@keyframes term-alarm {
+  50% { border-color: #FF5C5C; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45), 0 0 0 1px #FF5C5C, 0 0 36px rgba(255, 92, 92, 0.35); }
+}
+.term.is-revoked .term__out { filter: saturate(0.35) brightness(0.75); }
+.term.is-revoked .term__prompt { color: #FF8A8A; }
+.term.is-revoked .term__in { opacity: 0; }
+.term__pop {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  width: min(23rem, calc(100% - 32px));
+  padding: 14px 16px 14px 18px;
+  border: 1px solid #4A2433;
+  border-left: 4px solid #FF5C5C;
+  border-radius: 8px;
+  background: #131C30;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  color: #C9D5E8;
+  font: 400 0.9rem/1.4 var(--font-body);
+  opacity: 0;
+  transform: translate(-50%, -44%) scale(0.96);
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.18s ease;
+}
+.term__pop.is-in { opacity: 1; transform: translate(-50%, -50%); }
+.term__pop.is-out { opacity: 0; transform: translate(-50%, -50%) scale(0.98); }
+.term__pop-head { display: flex; align-items: center; gap: 6px; margin: 0; color: #9FB3D6; font: 600 0.8rem/1 var(--font-head); }
+.term__pop-head svg { width: 15px; height: 15px; color: #8FCBF5; }
+.term__pop-head b { color: #8FCBF5; }
+.term__pop-title { margin: 8px 0 0; color: #FF8A8A; font: 700 1.2rem/1.2 var(--font-head); }
+.term__pop-text { margin: 4px 0 0; }
+.term__pop-bar { height: 4px; margin-top: 12px; overflow: hidden; border-radius: 2px; background: #24314A; }
+.term__pop-bar i { display: block; width: 0; height: 100%; background: #FF5C5C; transition: width 1.4s linear; }
+.term__pop.is-in .term__pop-bar i { width: 100%; }
+.term__pop-status { margin: 6px 0 0; color: #9FB3D6; font: 500 0.8rem/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.term__pop.is-done .term__pop-status { color: #FF8A8A; }
 .term__form { display: flex; gap: 8px; align-items: center; padding: 6px 14px 12px; }
 .term__prompt { flex: none; color: #7EE2A8; }
 .term__in { flex: 1; min-width: 0; padding: 2px 0; border: 0; background: none; color: #FFFFFF; font: inherit; caret-color: #7EE2A8; outline: none; }
-@media (prefers-reduced-motion: reduce) { .term { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .term, .term__pop { transition: none; } .term.is-alarm { animation: none; } }
 
 /* ---------- The vault (vault.html): the end of the security challenge ---------- */
 .vault { padding-block: clamp(3rem, 10vw, 6rem); }

@@ -11,6 +11,10 @@
  *
  * It answers in French in bonjour mode (lang.js), and "bonjour" / "hello"
  * here switch the whole site, which is the way to do it on a phone.
+ *
+ * flag.txt is bait: reading it sets off SystemBuddy, which pops up a
+ * security alert, cuts the guest off for a moment, then lets them back in
+ * with a note it shouldn't have shown (the real way to the flag).
  */
 (function () {
   "use strict";
@@ -21,6 +25,7 @@
 
   var el = null, out = null, input = null, open = false, hist = [], hi = 0, lastFocus = null;
   var busy = false, queue = []; // while one command is still printing, the next ones wait
+  var gen = 0; // goes up each time the terminal closes, so anything still printing stops for good
   var PROMPT = "guest@systembuddy:~$";
 
   function sfx(name, opt) { if (window.ggSound) window.ggSound.play(name, opt); }
@@ -31,22 +36,30 @@
   function line(text, cls) {
     var p = document.createElement("p");
     p.className = "term__line" + (cls ? " term__line--" + cls : "");
-    p.textContent = text;
+    if (cls === "sb" || cls === "alert") { // SystemBuddy speaking: its name as a badge, then the words
+      var tag = document.createElement("span");
+      tag.className = "term__sb";
+      tag.textContent = "SystemBuddy";
+      p.appendChild(tag);
+      p.appendChild(document.createTextNode(" " + text));
+    } else p.textContent = text;
     out.appendChild(p);
     out.scrollTop = out.scrollHeight;
     return p;
   }
   function lines(list, cls) { list.forEach(function (t) { line(t, cls); }); }
-  // print a few lines one after another, like something is happening
+  // print a few lines one after another, like something is happening.
+  // Each item is [text, style, do-this-too, wait-after]; text can be null.
   function slowly(list, gap, then) {
-    var i = 0;
+    var i = 0, my = gen;
     busy = true;
     (function next() {
-      if (!open) { busy = false; queue = []; return; }
-      if (i >= list.length) { busy = false; if (then) then(); if (queue.length) run(queue.shift()); return; }
+      if (my !== gen) return; // closed halfway: this one's over
+      if (i >= list.length) { busy = false; if (then) then(); while (!busy && queue.length) run(queue.shift()); return; }
       var item = list[i++];
-      line(item[0], item[1]);
-      setTimeout(next, gap);
+      if (item[0] != null) line(item[0], item[1]);
+      if (item[2]) item[2]();
+      setTimeout(next, item[3] != null ? item[3] : gap);
     })();
   }
 
@@ -88,7 +101,10 @@
         "  sudo hire-gregory"
       ]);
     },
-    whoami: function () { line(flagged() ? L("root (you captured the flag. respect.)", "root (vous avez capturé le drapeau. respect.)") : L("guest", "invité")); },
+    whoami: function () {
+      line(flagged() ? L("root (you captured the flag. respect.)", "root (vous avez capturé le drapeau. respect.)")
+        : incident() ? L("guest (on SystemBuddy's watch list)", "invité (sur la liste de surveillance de SystemBuddy)") : L("guest", "invité"));
+    },
     about: function () { CMDS.cat(["about.txt"]); },
     ls: function (args) {
       if (args[0] === "projects" || args[0] === "projects/") return CMDS.projects();
@@ -96,7 +112,7 @@
       line("about.txt  flag.txt  projects/  secrets/  skills.txt");
     },
     cat: function (args) {
-      var f = (args[0] || "").replace(/^\.\//, "");
+      var f = (args[0] || "").replace(/^(\.|~)\//, "");
       if (!f) return line(L("cat: missing file name", "cat" + NB + ": il manque le nom du fichier"), "err");
       if (f === "about.txt") return lines(!isFr() ? [
         "Gregory Guzman. Computer Science student at John Abbott College.",
@@ -116,7 +132,7 @@
           line((fr && g.group_fr ? g.group_fr + NB : g.group) + ": " + (fr && g.items_fr ? g.items_fr : g.items).join(", "));
         });
       }
-      if (f === "flag.txt") return lines([L("cat: flag.txt: Permission denied", "cat" + NB + ": flag.txt" + NB + ": permission refusée"), L("Real hackers find their own way in. Robots know where.", "Les vrais pirates trouvent leur propre chemin. Les robots savent où.")], "err");
+      if (f === "flag.txt") return honeypot();
       if (/^secrets\//.test(f)) return line(L("cat: " + f + ": Permission denied", "cat" + NB + ": " + f + NB + ": permission refusée"), "err");
       line(L("cat: " + f + ": No such file or directory", "cat" + NB + ": " + f + NB + ": aucun fichier ou dossier de ce nom"), "err");
     },
@@ -200,11 +216,11 @@
         ], 420, function () { setTimeout(function () { go(data.contact || "/contact/"); }, 500); });
         return;
       }
-      if (/^rm-+rf/.test(what)) return lines([L("Nice try.", "Bel essai."), L("SystemBuddy already put everything back.", "SystemBuddy a déjà tout remis en place.")], "err");
+      if (/^rm-+rf/.test(what)) { line(L("Nice try.", "Bel essai."), "err"); return line(L("Everything's already back where it was.", "Tout est déjà remis en place."), "sb"); }
       lines([L("guest is not in the sudoers file. This incident will be reported.", "invité ne figure pas dans le fichier sudoers. Cet incident sera signalé."), L("(Except: sudo hire-gregory. That one always works.)", "(Sauf" + NB + ": sudo hire-gregory. Celle-là marche toujours.)")], "err");
     },
     rm: function (args) {
-      if (args.join(" ").indexOf("-rf") >= 0) return lines([L("rm: permission denied", "rm" + NB + ": permission refusée"), L("Nice try. SystemBuddy is watching.", "Bel essai. SystemBuddy vous surveille.")], "err");
+      if (args.join(" ").indexOf("-rf") >= 0) { line(L("rm: permission denied", "rm" + NB + ": permission refusée"), "err"); return line(L("Nice try. I'm watching.", "Bel essai. Je vous surveille."), "sb"); }
       line(L("rm: permission denied", "rm" + NB + ": permission refusée"), "err");
     },
     // bonjour and hello switch the whole site's language (lang.js); on a phone this is the way in
@@ -231,10 +247,94 @@
     uptime: function () { line(L("up 10+ years, 1 user, load average: coffee, coffee, coffee", "en marche depuis plus de 10 ans, 1 utilisateur, charge moyenne" + NB + ": café, café, café")); }
   };
   CMDS.hi = CMDS.hello; CMDS.quit = CMDS.exit; CMDS.cls = CMDS.clear; CMDS.dir = CMDS.ls; CMDS.type = CMDS.cat;
+  // every way of looking inside a file falls for the bait too
+  ["less", "more", "head", "tail", "nano", "vim", "vi"].forEach(function (k) { CMDS[k] = CMDS.cat; });
   // French names for the same commands
   CMDS.aide = CMDS.help; CMDS.projets = CMDS.projects; CMDS.ouvrir = CMDS.open; CMDS.effacer = CMDS.clear; CMDS.quitter = CMDS.exit;
   CMDS.billet = CMDS.ticket; CMDS.cafe = CMDS.coffee; CMDS["café"] = CMDS.coffee; CMDS.chien = CMDS.dog; CMDS.sorcier = CMDS.wizard;
   CMDS.salut = CMDS.bonjour; CMDS.historique = CMDS.history; CMDS.propos = CMDS.about;
+
+  // ---------- the honeypot ----------
+  // flag.txt is a decoy. The first time someone reads it, SystemBuddy pops up
+  // an alert, removes their access for a moment, logs an incident, and lets
+  // them back in, leaking an analyst's note that points to the robots file
+  // (and from there to the vault, where the real flag is).
+  var HONEY = "gg-honeypot", pop = null, revoked = false;
+  function incident() { try { return sessionStorage.getItem(HONEY); } catch (e) { return null; } }
+  var SHIELD = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.2 2.5 3.3v4.2c0 3.4 2.3 6 5.5 7.3 3.2-1.3 5.5-3.9 5.5-7.3V3.3L8 1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.6 8.1 7.3 9.8l3.2-3.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function flash() { el.classList.remove("is-alarm"); void el.offsetWidth; el.classList.add("is-alarm"); }
+  function showPop() {
+    pop = document.createElement("div");
+    pop.className = "term__pop";
+    pop.setAttribute("role", "alert");
+    pop.innerHTML = '<p class="term__pop-head">' + SHIELD + L("<b>SystemBuddy</b> Security", "Sécurité <b>SystemBuddy</b>") + '</p>' +
+      '<p class="term__pop-title">' + L("Honeypot detected", "Pot de miel détecté") + '</p>' +
+      '<p class="term__pop-text">' + L("flag.txt is a decoy, and guest just tried to read it.", "flag.txt est un leurre, et le compte invité vient d’essayer de le lire.") + '</p>' +
+      '<div class="term__pop-bar" aria-hidden="true"><i></i></div>' +
+      '<p class="term__pop-status">' + L("Removing guest's access...", "Retrait de l’accès du compte invité...") + '</p>';
+    el.appendChild(pop);
+    void pop.offsetWidth;
+    pop.classList.add("is-in");
+  }
+  function popDone() {
+    if (!pop) return;
+    pop.classList.add("is-done");
+    pop.querySelector(".term__pop-status").textContent = L("Access removed.", "Accès retiré.");
+  }
+  function hidePop() {
+    if (!pop) return;
+    var p = pop;
+    pop = null;
+    p.classList.add("is-out");
+    setTimeout(function () { p.remove(); }, 220);
+  }
+  // while access is "removed", the prompt says so and nothing can be typed
+  function revoke(on) {
+    revoked = on;
+    el.classList.toggle("is-revoked", on);
+    el.querySelector(".term__prompt").textContent = on ? L("[access revoked]", "[accès révoqué]") : PROMPT;
+    input.disabled = on;
+    if (!on && open) setTimeout(function () { input.focus(); }, 30);
+  }
+  function watched() { el.querySelector(".term__title").textContent = "systembuddy: ~ (sb-sh) " + L("[monitored]", "[surveillé]"); }
+  // closing the terminal halfway through puts everything back
+  function stopHoney() {
+    if (pop) { pop.remove(); pop = null; }
+    if (revoked) revoke(false);
+    el.classList.remove("is-alarm");
+  }
+
+  function honeypot() {
+    var robots = L("The real vault is wherever we told the robots not to look.", "Le vrai coffre-fort est là où on a dit aux robots de ne pas regarder.");
+    if (flagged()) { // they've already been through the vault: no trap for root
+      var flag = "";
+      try { flag = localStorage.getItem("gg-flag") || ""; } catch (e) { /* private mode */ }
+      sfx("granted");
+      return slowly([[L("Welcome back, root. The honeypot stands down for you. Your flag:", "Bon retour, root. Le pot de miel vous laisse passer. Votre drapeau" + NB + ":"), "sb"], ["  " + flag, "ok"]], 300);
+    }
+    var id = incident();
+    if (id) { // caught again: a warning and the hint, no lockout this time
+      return slowly([
+        [L("Reading flag.txt...", "Lecture de flag.txt..."), "dim", null, 500],
+        [L("Same decoy, same guest. Incident " + id + " updated.", "Même leurre, même invité. Incident " + id + " mis à jour."), "alert", function () { sfx("error"); flash(); }, 600],
+        [L("Still curious? ", "Toujours curieux? ") + robots, "sb"]
+      ], 400);
+    }
+    id = "SB-" + (4000 + Math.floor(Math.random() * 6000));
+    slowly([
+      [L("Reading flag.txt...", "Lecture de flag.txt..."), "dim", null, 650],
+      [null, null, function () { sfx("alarm"); flash(); showPop(); }, 1500],
+      [L("Connection to systembuddy.net closed by remote host.", "Connexion à systembuddy.net fermée par l’hôte distant."), "err", function () { popDone(); revoke(true); sfx("glitch"); }, 1800],
+      [null, null, hidePop, 450],
+      [L("Incident " + id + " logged (P1, Security). Guest access restored, monitored.", "Incident " + id + " consigné (P1, Sécurité). Accès invité rétabli, sous surveillance."), "sb", function () {
+        revoke(false); watched(); sfx("blip");
+        try { sessionStorage.setItem(HONEY, id); } catch (e) { /* private mode */ }
+      }, 900],
+      ["  " + L("analyst-note.txt: decoy worked again. ", "note-analyste.txt" + NB + ": le leurre a encore fonctionné. ") + robots, "dim", null, 1000],
+      [L("...You didn't see that.", "...Vous n’avez rien vu."), "sb"]
+    ], 400);
+  }
 
   function run(raw) {
     if (busy) { queue.push(raw); return; }
@@ -279,6 +379,7 @@
       else if (e.key.length === 1) sfx("key", { gain: 0.25 });
     });
     lines([L("SystemBuddy OS 26.12 (sb-sh). Made up, just for fun.", "SystemBuddy OS 26.12 (sb-sh). Inventé, juste pour le plaisir."), L("Type help to see the commands.", "Tapez aide pour voir les commandes.")], "dim");
+    if (incident()) watched(); // SystemBuddy remembers for the rest of the visit
   }
   function openTerm() {
     if (open) return;
@@ -294,6 +395,8 @@
   function close() {
     if (!open) return;
     open = false;
+    gen++; busy = false; queue = [];
+    stopHoney();
     el.classList.remove("is-open");
     sfx("menuClose", { gain: 0.6 });
     setTimeout(function () { if (!open) el.hidden = true; }, 220);
