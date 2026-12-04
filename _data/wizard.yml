@@ -95,6 +95,14 @@
     - "Pulvérisez assez de rochers pour dépasser neuf mille points, et sentez la puissance."
     - "Dépassez neuf mille points dans ce ciel et quelque chose de merveilleux arrivera."
 
+- id: heart
+  tips:
+    - "Some rocks hide a heart. Rare, and only when your ship is hurt. Catch it before it falls away."
+    - "Hurt, young pilot? Keep shooting. Now and then a heart tumbles out of the rubble."
+  fr:
+    - "Certains rochers cachent un cœur. C’est rare, et seulement quand votre vaisseau est blessé. Attrapez-le avant qu’il tombe."
+    - "Blessé, jeune pilote? Continuez à tirer. De temps en temps, un cœur tombe des débris."
+
 - id: dog
   tips:
     - "A black hound wanders these pages now and then. Be quick: catch him, and he'll show you where he sleeps."

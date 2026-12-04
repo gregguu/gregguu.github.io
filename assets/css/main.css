@@ -764,6 +764,8 @@ html[data-anim="off"] .rock.is-open .rock__card { animation: none; }
 }
 .field__hud b { color: var(--ink); font-family: var(--font-head); font-weight: 700; display: inline-block; }
 .field__hud b.is-bumped { animation: hud-bump 0.22s ease-out; }
+.field__hud b.is-healed { animation: hud-heal 0.8s ease-out; }
+@keyframes hud-heal { 0% { transform: scale(1.7); color: #FF4D6D; } 60% { color: #FF4D6D; } 100% { transform: scale(1); } }
 .field__hud b.is-over { animation: hud-over 1.6s steps(8) 1; }
 @keyframes hud-over { 0%, 100% { color: inherit; } 12%, 37%, 62%, 87% { color: #FFB300; text-shadow: 0 0 10px #FFD54A; } 25%, 50%, 75% { color: #FFF6C9; } }
 /* "My power is over 9000!" across the field, shouted in */

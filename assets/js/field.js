@@ -7,6 +7,8 @@
  *
  * The ship has three hits of hull. Lose them all and it catches fire, spins
  * out and explodes, then a new one flies in, blinking until it's safe.
+ * Now and then a rock hides a heart that mends one hit (rare, and only
+ * while the ship is damaged).
  *
  * The projects are big asteroids, placed somewhere new on every visit and
  * drifting slowly. Click one and the ship flies over and shoots it open to
@@ -71,6 +73,10 @@
     // Past 9,000 points: a power-up. The ship blazes with an aura, speed lines
     // rush in, the score flashes and the game shouts about it. Once a run.
     var POWER_AT = 9000, powered = false, power = 0, powerEl = null;
+    // A rare heart: some rocks hide one, but only while the ship is damaged,
+    // one at a time, and not again for a while after. Catching it mends one
+    // point of hull (never above 3).
+    var LIFE_CHANCE = { big: 0.05, small: 0.012 }, LIFE_REST = 45, lastLife = -1e9, floats = [];
     bestEl.textContent = best;
 
     function readColours() {
@@ -356,10 +362,37 @@
         rocks.push({ x: r.x + 6, y: r.y, r: r.r * 0.55, vx: 60, vy: r.vy, hp: 1, rot: 0, spin: -1.2, points: outline(9, Math.random), flash: 0, art: Math.floor(Math.random() * 64) });
       }
       if (scored) addScore(r.r > 22 ? 3 : r.r > 15 ? 2 : 1);
-      if (scored && Math.random() < (r.r > 22 ? 0.3 : 0.06)) {
+      if (scored && lifeReady() && Math.random() < (r.r > 22 ? LIFE_CHANCE.big : LIFE_CHANCE.small)) {
+        lastLife = performance.now() / 1000;
+        drops.push({ x: r.x, y: r.y, t: 0, type: "life" });
+        gameSfx("drop", { type: "life" });
+      } else if (scored && Math.random() < (r.r > 22 ? 0.3 : 0.06)) {
         var drop = { x: r.x, y: r.y, t: 0, type: Math.random() < 0.6 ? "triple" : "shield" };
         drops.push(drop);
         gameSfx("drop", { type: drop.type });
+      }
+    }
+
+    function lifeReady() {
+      return ship && ship.state === "alive" && ship.hp < HULL &&
+        performance.now() / 1000 - lastLife > LIFE_REST &&
+        !drops.some(function (d) { return d.type === "life"; });
+    }
+
+    // catching the heart: one point of hull back, a "+1" and the hull number glows
+    function heal(d) {
+      burst(d.x, d.y, "#FF4D6D", 14);
+      if (ship.hp < HULL) {
+        setHull(ship.hp + 1);
+        gameSfx("heal");
+        floats.push({ x: ship.x + 24, y: ship.y - 20, t: 0, text: "+1" }); // beside the ship, clear of its shots
+        if (hullEl) { hullEl.classList.remove("is-healed"); void hullEl.offsetWidth; hullEl.classList.add("is-healed"); }
+        if (navigator.vibrate) navigator.vibrate([15, 40, 15]);
+      } else {
+        // already mended (a new ship flew in): points instead
+        gameSfx("power");
+        addScore(5);
+        floats.push({ x: ship.x + 30, y: ship.y - 20, t: 0, text: "+500" });
       }
     }
 
@@ -1033,15 +1066,20 @@
 
       for (i = drops.length - 1; i >= 0; i--) {
         var d = drops[i];
-        d.y += 70 * dt;
+        d.y += (d.type === "life" ? 55 : 70) * dt; // the heart falls a little slower, so it can be caught
         d.t += dt;
         if (d.y > H + 20) { drops.splice(i, 1); continue; }
         if (alive && Math.hypot(ship.x - d.x, ship.y - d.y) < ship.r + 12) {
+          drops.splice(i, 1);
+          if (d.type === "life") { heal(d); continue; }
           if (d.type === "triple") ship.triple = 8; else ship.shield = 6;
           gameSfx("power");
           burst(d.x, d.y, d.type === "triple" ? C.shot : C.shield, 12);
-          drops.splice(i, 1);
         }
+      }
+      for (i = floats.length - 1; i >= 0; i--) {
+        floats[i].t += dt;
+        if (floats[i].t > 1.1) floats.splice(i, 1);
       }
 
       projects.forEach(function (p) {
@@ -1498,7 +1536,84 @@
       if (rs >= 0) drawRespawnFront(s, rs);
     }
 
+    // the heart in pixel art (drawn here, 13 x 12): outline, red, a darker
+    // shade on the right and a shine on the top left
+    var HEART = [
+      "..XXX...XXX..",
+      ".XRRRX.XRRRX.",
+      "XRWWRRXRRRRRX",
+      "XRWRRRRRRRRRX",
+      "XRRRRRRRRRRDX",
+      "XRRRRRRRRRRDX",
+      ".XRRRRRRRRDX.",
+      "..XRRRRRRDX..",
+      "...XRRRRDX...",
+      "....XRRDX....",
+      ".....XDX.....",
+      "......X......"
+    ];
+    var heartArt = null;
+    function heartSprite() {
+      if (heartArt) return heartArt;
+      var c = document.createElement("canvas"), g = c.getContext("2d"), INKS = { X: "#2A0F1A", R: "#FF4D6D", D: "#C9184A", W: "#FFD6DE" };
+      c.width = 13; c.height = 12;
+      HEART.forEach(function (row, y) {
+        for (var x = 0; x < row.length; x++) if (INKS[row[x]]) { g.fillStyle = INKS[row[x]]; g.fillRect(x, y, 1, 1); }
+      });
+      return (heartArt = c);
+    }
+    function drawLife(d) {
+      var pulse = calm ? 1 : 1 + Math.sin(d.t * 5) * 0.1, bob = calm ? 0 : Math.sin(d.t * 3) * 1.5;
+      if (fancy()) {
+        var glow = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, 24 * pulse);
+        glow.addColorStop(0, "rgba(255,77,109,0.5)");
+        glow.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.save();
+        if (document.documentElement.getAttribute("data-theme") === "dark") ctx.globalCompositeOperation = "lighter";
+        else ctx.globalAlpha = 0.6;
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(d.x, d.y, 24 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        var px = Math.round(2 * pulse * 4) / 4; // 2 screen pixels per art pixel, breathing a little
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(heartSprite(), Math.round(d.x - 6.5 * px), Math.round(d.y + bob - 6 * px), 13 * px, 12 * px);
+        ctx.restore();
+        return;
+      }
+      // simple graphics: a ring with a heart in it, like the other power-ups
+      ctx.save();
+      ctx.translate(d.x, d.y + bob);
+      ctx.strokeStyle = "#FF4D6D";
+      ctx.fillStyle = "#FF4D6D";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 10 * pulse, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, 4.5);
+      ctx.bezierCurveTo(-7, -0.5, -4.5, -6.5, 0, -2.8);
+      ctx.bezierCurveTo(4.5, -6.5, 7, -0.5, 0, 4.5);
+      ctx.fill();
+      ctx.restore();
+    }
+    function drawFloats() {
+      if (!floats.length) return;
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.font = "700 18px " + getComputedStyle(document.body).fontFamily;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = document.documentElement.getAttribute("data-theme") === "dark" ? "rgba(10,14,28,0.8)" : "rgba(255,255,255,0.85)";
+      floats.forEach(function (f) {
+        var k = f.t / 1.1;
+        ctx.globalAlpha = Math.min(1, f.t * 6) * (1 - k * k);
+        ctx.fillStyle = "#FF4D6D";
+        ctx.strokeText(f.text, f.x, f.y - k * 26);
+        ctx.fillText(f.text, f.x, f.y - k * 26);
+      });
+      ctx.restore();
+    }
+
     function drawDrop(d) {
+      if (d.type === "life") return drawLife(d);
       var color = d.type === "triple" ? C.shot : C.shield;
       var pulse = calm ? 1 : 1 + Math.sin(d.t * 6) * 0.12;
       if (fancy()) { // Detailed graphics: the pixel orb, with a soft glow that breathes
@@ -1658,6 +1773,7 @@
       if (!window.ggWarping) drawPower(document.documentElement.getAttribute("data-theme") === "dark");
       if (!window.ggWarping) drawShip();
       if (!window.ggWarping) drawNap(!!art);
+      if (!window.ggWarping) drawFloats();
       if (art) drawBooms(art);
       drawSpecial();
     }

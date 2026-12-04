@@ -200,9 +200,14 @@
     },
     respawn: function () { arp([392, 523, 659, 784], 0.08, { a: 0.005, r: 0.2, vol: 0.06, type: "triangle" }); },
     power: function () { arp([880, 1320], 0.06, { a: 0.003, r: 0.15, vol: 0.07, type: "triangle" }); },
+    // a heart caught: hull mended, a warm little climb that settles
+    heal: function () {
+      arp([523, 659, 784, 1047], 0.07, { a: 0.004, r: 0.26, vol: 0.06, type: "triangle" });
+      tone({ f: 2093, at: 0.3, a: 0.003, r: 0.4, vol: 0.025 });
+    },
     // a power-up appears: a soft rising shimmer, a little higher for triple shot
     drop: function (o) {
-      var up = o.type === "triple" ? 1.26 : 1;
+      var up = o.type === "triple" ? 1.26 : o.type === "life" ? 0.84 : 1; // the heart is a little warmer
       tone({ f: 520 * up, to: 1040 * up, slide: 0.16, a: 0.01, hold: 0.04, r: 0.18, vol: 0.05, vib: [7, 9] });
       tone({ f: 1568 * up, at: 0.12, a: 0.003, r: 0.35, vol: 0.035 });
       tone({ f: 2349 * up, at: 0.17, a: 0.003, r: 0.3, vol: 0.02 });
@@ -347,6 +352,7 @@
   var LEVEL = {"tap": 9.74, "on": 1.56, "off": 1.53, "swish": 8.54, "pop": 2.54, "unpop": 2.48, "menuOpen": 1.56, "menuClose": 3.61, "portalOpen": 0.81, "enter": 1.21, "hyper": 0.92, "arrive": 1.38, "land": 0.86, "shoot": 2.24, "hit": 6.85, "smash": 2.78, "crack": 1.66, "damage": 0.95, "explode": 0.71, "respawn": 1.84, "power": 1.94, "alarm": 0.85, "redPortal": 0.88, "glitch": 2.54, "key": 3.53, "granted": 0.79, "laugh": 1.1, "whoosh": 2.61, "panic": 1.01, "worried": 0.94, "blip": 2.27, "aha": 1.97, "zap": 1.04, "shatter": 0.94, "success": 1.89, "sparkle": 1.64, "uturn": 1.02};
   LEVEL.suck = 1;
   LEVEL.drop = 1.05; // a little under the pickup sound
+  LEVEL.heal = 1.9; // about as loud as the other pickups
   LEVEL.error = 0.34; // the buzz in the secret's stories, about as loud as the skull's laugh
   LEVEL.ping = 2.25;
   LEVEL.charge = 1.05;
