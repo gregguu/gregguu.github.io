@@ -20,6 +20,9 @@
  *   wget, curl, ./x     malware scanning: the file goes straight to quarantine
  * Each one logs an incident and ends by letting slip a hint about one of the
  * site's secrets. The second time, SystemBuddy just warns and repeats the hint.
+ * SystemBuddy himself (buddy.js) pops up at the terminal's corner for each
+ * one, with a face and a word for every step: alarmed, busy, pleased, then
+ * caught out when the hint slips.
  */
 (function () {
   "use strict";
@@ -280,6 +283,94 @@
   CMDS.billet = CMDS.ticket; CMDS.cafe = CMDS.coffee; CMDS["café"] = CMDS.coffee; CMDS.chien = CMDS.dog; CMDS.sorcier = CMDS.wizard;
   CMDS.salut = CMDS.bonjour; CMDS.historique = CMDS.history; CMDS.propos = CMDS.about;
 
+  // ---------- SystemBuddy, in person ----------
+  // He spins in at the terminal's bottom right corner, changes face as a trap
+  // plays out (with a word in a bubble), then spins away. Drawn by buddy.js.
+  var bud = null;
+  function budSize() { return innerWidth < 640 ? 150 : 200; }
+  function budPlace() {
+    if (!bud) return;
+    var r = el.getBoundingClientRect(), S = budSize();
+    var x = Math.min(r.right - S * 0.6, innerWidth - S), y = r.bottom - S * 0.42;
+    bud.cv.style.left = Math.round(x) + "px";
+    bud.cv.style.top = Math.round(y) + "px";
+    bud.say.style.right = Math.round(innerWidth - x - S * 0.2) + "px";
+    bud.say.style.top = Math.round(r.bottom + 10) + "px";
+  }
+  function budMake() {
+    var G = window.ggBuddy;
+    if (!G) return null;
+    var S = budSize(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var cv = document.createElement("canvas"), say = document.createElement("p");
+    cv.className = "term-buddy"; cv.setAttribute("aria-hidden", "true");
+    cv.width = Math.round(S * dpr); cv.height = Math.round(S * dpr);
+    cv.style.width = cv.style.height = S + "px";
+    say.className = "term-buddy__say"; say.setAttribute("aria-hidden", "true"); say.hidden = true;
+    document.body.appendChild(cv); document.body.appendChild(say);
+    var b = { cv: cv, say: say, ctx: cv.getContext("2d"), S: S, dpr: dpr, t: 0, k: 0, mode: "smile", born: 0, bye: 0, gone: 0, raf: 0, last: 0, bang: 0 };
+    bud = b;
+    budPlace();
+    function frame(now) {
+      if (bud !== b) return;
+      var dt = Math.min(0.05, (now - b.last) / 1000 || 0.016);
+      b.last = now; b.t += dt; b.k += dt; b.bang = Math.max(0, b.bang - dt);
+      var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var c = b.ctx, S = b.S, inK = Math.min(1, b.t / 0.5), outK = b.gone ? Math.min(1, (b.t - b.gone) / 0.4) : 0;
+      c.setTransform(b.dpr, 0, 0, b.dpr, 0, 0);
+      c.clearRect(0, 0, S, S);
+      var grow = still ? 1 : (1 - Math.pow(1 - inK, 3)) * (1 - outK * 0.6), hop = still ? 0 : Math.max(0, 0.25 - b.k) * 40 * Math.sin(b.k * 12.6);
+      var st = { x: S / 2, y: S - 4 - (still ? 0 : Math.sin(b.t * 2.4) * 2) - Math.max(0, hop), F: S * (0.55 + 0.45 * grow), mode: b.mode,
+        spin: still ? 0 : (1 - inK) * Math.PI * 3 + outK * Math.PI * 2, tilt: 0, alpha: still ? 1 - outK : Math.min(1, inK * 3) * (1 - outK), t: b.t, k: b.k };
+      if (st.spin) st.spin += 0.0001;
+      var g = window.ggBuddy.draw(c, st);
+      if (g && b.bang > 0 && !st.spin) { // a "!" over his head when something's wrong
+        c.save();
+        c.globalAlpha = Math.min(1, b.bang * 4);
+        c.font = "900 " + Math.round(S * 0.16) + "px ui-monospace, Menlo, Consolas, monospace";
+        c.textAlign = "center"; c.textBaseline = "middle";
+        c.lineWidth = 4; c.strokeStyle = "#FFFFFF"; c.fillStyle = b.mode === "panic" ? "#FF4D5E" : "#1FA8FF";
+        var bx = st.x + S * 0.3, by = st.y + g.head + S * 0.09; // beside his head, inside the frame
+        c.strokeText("!", bx, by); c.fillText("!", bx, by);
+        c.restore();
+      }
+      if (b.gone && outK >= 1) { budKill(); return; }
+      b.raf = requestAnimationFrame(frame);
+    }
+    b.raf = requestAnimationFrame(function (now) { b.last = now; frame(now); });
+    return b;
+  }
+  // show him with this face (and a word, or none); he stays until budBye
+  function buddy(mode, word) {
+    if (!open) return;
+    var b = bud && !bud.gone ? bud : budMake();
+    if (!b) return;
+    if (window.ggBuddy) window.ggBuddy.load();
+    clearTimeout(b.bye);
+    if (b.mode !== mode) { b.mode = mode; b.k = 0; if (mode === "panic" || mode === "aha") b.bang = 0.9; }
+    if (word) {
+      b.say.textContent = word;
+      b.say.hidden = false;
+      b.say.classList.remove("is-in"); void b.say.offsetWidth; b.say.classList.add("is-in");
+    } else b.say.hidden = true;
+    budPlace();
+  }
+  function budBye(after) {
+    if (!bud) return;
+    var b = bud;
+    clearTimeout(b.bye);
+    b.bye = setTimeout(function () { if (bud === b && !b.gone) { b.gone = b.t; b.say.hidden = true; } }, after || 0);
+  }
+  function budKill() {
+    if (!bud) return;
+    cancelAnimationFrame(bud.raf);
+    clearTimeout(bud.bye);
+    bud.cv.remove(); bud.say.remove();
+    bud = null;
+  }
+  // a step in a trap's script that also changes his face
+  function as(mode, word, then) { return function () { buddy(mode, word); if (then) then(); }; }
+  function bye(after) { return function () { budBye(after || 2400); }; }
+
   // ---------- the honeypot ----------
   // flag.txt is a decoy. The first time someone reads it, SystemBuddy pops up
   // an alert, removes their access for a moment, logs an incident, and lets
@@ -326,6 +417,7 @@
   function watched() { el.querySelector(".term__title").textContent = "systembuddy: ~ (sb-sh) " + L("[monitored]", "[surveillé]"); }
   // closing the terminal halfway through puts everything back
   function stopHoney() {
+    budKill();
     if (pop) { pop.remove(); pop = null; }
     if (revoked) revoke(false);
     el.classList.remove("is-alarm");
@@ -337,28 +429,29 @@
       var flag = "";
       try { flag = localStorage.getItem("gg-flag") || ""; } catch (e) { /* private mode */ }
       sfx("granted");
-      return slowly([[L("Welcome back, root. The honeypot stands down for you. Your flag:", "Bon retour, root. Le pot de miel vous laisse passer. Votre drapeau" + NB + ":"), "sb"], ["  " + flag, "ok"]], 300);
+      return slowly([[L("Welcome back, root. The honeypot stands down for you. Your flag:", "Bon retour, root. Le pot de miel vous laisse passer. Votre drapeau" + NB + ":"), "sb", as("smile", L("Respect.", "Respect."))], ["  " + flag, "ok", bye(2600)]], 300);
     }
     var id = incident();
     if (id) { // caught again: a warning and the hint, no lockout this time
       return slowly([
         [L("Reading flag.txt...", "Lecture de flag.txt..."), "dim", null, 500],
-        [L("Same decoy, same guest. Incident " + id + " updated.", "Même leurre, même invité. Incident " + id + " mis à jour."), "alert", function () { sfx("error"); flash(); }, 600],
-        [L("Still curious? ", "Toujours curieux? ") + robots, "sb"]
+        [L("Same decoy, same guest. Incident " + id + " updated.", "Même leurre, même invité. Incident " + id + " mis à jour."), "alert", as("focus", L("Again?", "Encore?"), function () { sfx("error"); flash(); }), 900],
+        [L("Still curious? ", "Toujours curieux? ") + robots, "sb", function () { buddy("smile", null); budBye(2200); }]
       ], 400);
     }
     id = "SB-" + (4000 + Math.floor(Math.random() * 6000));
     slowly([
       [L("Reading flag.txt...", "Lecture de flag.txt..."), "dim", null, 650],
-      [null, null, function () { sfx("alarm"); flash(); showPop(); }, 1500],
-      [L("Connection to systembuddy.net closed by remote host.", "Connexion à systembuddy.net fermée par l’hôte distant."), "err", function () { popDone(); revoke(true); sfx("glitch"); }, 1800],
+      [null, null, as("panic", L("Intruder!", "Intrus!"), function () { sfx("alarm"); flash(); showPop(); }), 1500],
+      [L("Connection to systembuddy.net closed by remote host.", "Connexion à systembuddy.net fermée par l’hôte distant."), "err", as("focus", L("Gotcha.", "Je t’ai eu."), function () { popDone(); revoke(true); sfx("glitch"); }), 1800],
       [null, null, hidePop, 450],
       [L("Incident " + id + " logged (P1, Security). Guest access restored, monitored.", "Incident " + id + " consigné (P1, Sécurité). Accès invité rétabli, sous surveillance."), "sb", function () {
         revoke(false); watched(); sfx("blip");
+        buddy("smile", L("I'm watching you.", "Je vous surveille."));
         try { sessionStorage.setItem(HONEY, id); } catch (e) { /* private mode */ }
       }, 900],
-      ["  " + L("analyst-note.txt: decoy worked again. ", "note-analyste.txt" + NB + ": le leurre a encore fonctionné. ") + robots, "dim", null, 1000],
-      [L("...You didn't see that.", "...Vous n’avez rien vu."), "sb"]
+      ["  " + L("analyst-note.txt: decoy worked again. ", "note-analyste.txt" + NB + ": le leurre a encore fonctionné. ") + robots, "dim", as("worried", L("Wait, no!", "Attends, non!")), 1000],
+      [L("...You didn't see that.", "...Vous n’avez rien vu."), "sb", bye(2600)]
     ], 400);
   }
 
@@ -393,15 +486,15 @@
     var bait = [["SB_ADMIN_USER=admin", null, null, 200], ["SB_ADMIN_TOKEN=canary-7f3a-91c2-not-a-real-token", null, null, 700]];
     var id = caught("canary");
     if (id) return slowly(bait.concat([
-      [L("Canary token tripped again. It was revoked last time, by the way. (" + id + ")", "Jeton canari déclenché encore une fois. Il a déjà été révoqué, en passant. (" + id + ")"), "alert", alarm, 600],
-      [L("Still want the new key? ", "Vous voulez toujours la nouvelle clé? ") + hint, "sb"]
+      [L("Canary token tripped again. It was revoked last time, by the way. (" + id + ")", "Jeton canari déclenché encore une fois. Il a déjà été révoqué, en passant. (" + id + ")"), "alert", as("focus", L("Again?", "Encore?"), alarm), 900],
+      [L("Still want the new key? ", "Vous voulez toujours la nouvelle clé? ") + hint, "sb", function () { buddy("smile", null); budBye(2200); }]
     ]), 300);
     id = newId();
     slowly(bait.concat([
-      [L("Canary token tripped: someone just read SB_ADMIN_TOKEN.", "Jeton canari déclenché" + NB + ": quelqu’un vient de lire SB_ADMIN_TOKEN."), "alert", function () { alarm("alarm"); }, 1300],
-      [L("Token revoked and rotated. Incident " + id + " opened. The admin's phone just buzzed.", "Jeton révoqué et remplacé. Incident " + id + " ouvert. Le téléphone de l’admin vient de vibrer."), "sb", function () { sfx("ping"); logTrap("canary", id); }, 1000],
-      ["  " + L("rotation-note.txt: ", "note-rotation.txt" + NB + ": ") + hint, "dim", null, 1000],
-      [L("...That note wasn't for you.", "...Cette note ne vous était pas destinée."), "sb"]
+      [L("Canary token tripped: someone just read SB_ADMIN_TOKEN.", "Jeton canari déclenché" + NB + ": quelqu’un vient de lire SB_ADMIN_TOKEN."), "alert", as("panic", L("My token!", "Mon jeton!"), function () { alarm("alarm"); }), 1300],
+      [L("Token revoked and rotated. Incident " + id + " opened. The admin's phone just buzzed.", "Jeton révoqué et remplacé. Incident " + id + " ouvert. Le téléphone de l’admin vient de vibrer."), "sb", as("smile", L("New keys. Done.", "Nouvelles clés. Réglé."), function () { sfx("ping"); logTrap("canary", id); }), 1000],
+      ["  " + L("rotation-note.txt: ", "note-rotation.txt" + NB + ": ") + hint, "dim", as("worried", L("Not that file!", "Pas ce fichier-là!")), 1000],
+      [L("...That note wasn't for you.", "...Cette note ne vous était pas destinée."), "sb", bye(2600)]
     ]), 400);
   }
 
@@ -410,18 +503,18 @@
     var where = user + "@" + (host || "systembuddy.net");
     var hint = L("Last intruder skipped the door and dug through the walls: hold a click on an empty spot of any page but home.", "Le dernier intrus a évité la porte et a creusé les murs" + NB + ": maintenez un clic sur un espace vide de n’importe quelle page sauf l’accueil.");
     var tries = [[L("Connecting to ", "Connexion à ") + where + "...", "dim", null, 500]];
-    ["admin", "password", "hunter2"].forEach(function (pw) { tries.push([L("Trying " + user + " / " + pw + "... denied.", "Essai " + user + " / " + pw + "... refusé."), "err", function () { sfx("key", { gain: 0.5 }); }, 450]); });
+    ["admin", "password", "hunter2"].forEach(function (pw, i) { tries.push([L("Trying " + user + " / " + pw + "... denied.", "Essai " + user + " / " + pw + "... refusé."), "err", function () { sfx("key", { gain: 0.5 }); if (i === 1) buddy("worried", L("Hey!", "Hé!")); }, 450]); });
     var id = caught("brute");
     if (id) return slowly(tries.concat([
-      [L("Locked out again. Three tries, same result. (" + id + ")", "Encore verrouillé. Trois essais, même résultat. (" + id + ")"), "alert", alarm, 600],
-      [L("Forcing the door won't work. ", "Forcer la porte ne marchera pas. ") + hint, "sb"]
+      [L("Locked out again. Three tries, same result. (" + id + ")", "Encore verrouillé. Trois essais, même résultat. (" + id + ")"), "alert", as("focus", L("Again?", "Encore?"), alarm), 900],
+      [L("Forcing the door won't work. ", "Forcer la porte ne marchera pas. ") + hint, "sb", function () { buddy("smile", null); budBye(2200); }]
     ]), 400);
     id = newId();
     slowly(tries.concat([
-      [L("Brute-force protection: 3 failed logins for " + user + ". guest is locked out.", "Protection contre la force brute" + NB + ": 3 connexions ratées pour " + user + ". invité est verrouillé."), "alert", function () { alarm(); lockFor(5); }, 5200],
-      [L("Lockout lifted. Incident " + id + " logged, and logins are rate limited now.", "Verrouillage levé. Incident " + id + " consigné, et les connexions sont maintenant limitées."), "sb", function () { revoke(false); sfx("blip"); logTrap("brute", id); }, 1000],
-      ["  audit.log" + L("", NB) + ": " + hint, "dim", null, 1000],
-      [L("...I should stop printing the audit log.", "...Je devrais arrêter d’afficher le journal d’audit."), "sb"]
+      [L("Brute-force protection: 3 failed logins for " + user + ". guest is locked out.", "Protection contre la force brute" + NB + ": 3 connexions ratées pour " + user + ". invité est verrouillé."), "alert", as("focus", L("Three strikes.", "Trois prises."), function () { alarm(); lockFor(5); }), 5200],
+      [L("Lockout lifted. Incident " + id + " logged, and logins are rate limited now.", "Verrouillage levé. Incident " + id + " consigné, et les connexions sont maintenant limitées."), "sb", as("smile", L("Try again later.", "Réessayez plus tard."), function () { revoke(false); sfx("blip"); logTrap("brute", id); }), 1000],
+      ["  audit.log" + L("", NB) + ": " + hint, "dim", as("worried", L("Who printed that?", "Qui a affiché ça?")), 1000],
+      [L("...I should stop printing the audit log.", "...Je devrais arrêter d’afficher le journal d’audit."), "sb", bye(2600)]
     ]), 400);
   }
 
@@ -432,9 +525,9 @@
     var id = caught("scan");
     if (id) return slowly([
       [L("Starting scan of " + host + "...", "Début du balayage de " + host + "..."), "dim", null, 500],
-      [L("Port scan detected again. The tarpit never turned off. (" + id + ")", "Balayage de ports détecté encore une fois. Le ralentisseur n’a jamais été désactivé. (" + id + ")"), "alert", alarm, 2600],
-      power.concat([null, 700]),
-      [L("Blocked. And still not sure why that port answers.", "Bloqué. Et toujours pas sûr de savoir pourquoi ce port répond."), "sb"]
+      [L("Port scan detected again. The tarpit never turned off. (" + id + ")", "Balayage de ports détecté encore une fois. Le ralentisseur n’a jamais été désactivé. (" + id + ")"), "alert", as("focus", L("Again?", "Encore?"), alarm), 2600],
+      power.concat([as("worried", L("That port again...", "Encore ce port..."))]).concat([700]),
+      [L("Blocked. And still not sure why that port answers.", "Bloqué. Et toujours pas sûr de savoir pourquoi ce port répond."), "sb", function () { buddy("smile", null); budBye(2200); }]
     ], 400);
     id = newId();
     slowly([
@@ -442,11 +535,11 @@
       ["22/tcp    " + open + "  ssh", null, null, 300],
       ["80/tcp    " + open + "  http", null, null, 300],
       ["443/tcp   " + open + "  https", null, null, 500],
-      [L("Port scan detected. Tarpit on: every answer from here gets slower.", "Balayage de ports détecté. Ralentisseur activé" + NB + ": chaque réponse sera plus lente."), "alert", alarm, 1000],
-      ["3306/tcp  " + filt, null, null, 1500],
+      [L("Port scan detected. Tarpit on: every answer from here gets slower.", "Balayage de ports détecté. Ralentisseur activé" + NB + ": chaque réponse sera plus lente."), "alert", as("panic", L("A port scan!", "Un balayage!"), alarm), 1000],
+      ["3306/tcp  " + filt, null, as("focus", L("Slooow dooown...", "Tout... dou... cement...")), 1500],
       ["8080/tcp  " + filt, null, null, 2400],
-      power.concat([null, 1000]),
-      [L("Scan blocked. Incident " + id + " opened. That last port shouldn't have answered.", "Balayage bloqué. Incident " + id + " ouvert. Ce dernier port n’aurait pas dû répondre."), "sb", function () { sfx("blip"); logTrap("scan", id); }]
+      power.concat([as("worried", L("Not that port!", "Pas ce port-là!"))]).concat([1000]),
+      [L("Scan blocked. Incident " + id + " opened. That last port shouldn't have answered.", "Balayage bloqué. Incident " + id + " ouvert. Ce dernier port n’aurait pas dû répondre."), "sb", as("smile", L("Blocked.", "Bloqué."), function () { sfx("blip"); logTrap("scan", id); budBye(2400); })]
     ], 400);
   }
 
@@ -458,16 +551,16 @@
     var id = caught("malware");
     if (id) return slowly([
       start,
-      [L("Quarantined again: " + file + ". That's quite a collection you're building. (" + id + ")", "Encore en quarantaine" + NB + ": " + file + ". Toute une collection que vous bâtissez là. (" + id + ")"), "alert", alarm, 600],
-      [L("Same note as last time: ", "Même note que la dernière fois" + NB + ": ") + hint, "sb"]
+      [L("Quarantined again: " + file + ". That's quite a collection you're building. (" + id + ")", "Encore en quarantaine" + NB + ": " + file + ". Toute une collection que vous bâtissez là. (" + id + ")"), "alert", as("focus", L("Again?", "Encore?"), alarm), 900],
+      [L("Same note as last time: ", "Même note que la dernière fois" + NB + ": ") + hint, "sb", function () { buddy("smile", null); budBye(2200); }]
     ], 400);
     id = newId();
     slowly([
       start,
-      [L("Malware scan: " + file + " matches Script.Kiddie.A. Blocked.", "Analyse antimaliciel" + NB + ": " + file + " correspond à Script.Kiddie.A. Bloqué."), "alert", function () { alarm("alarm"); }, 1300],
-      [L("File moved to quarantine/. Incident " + id + " opened. It can't hurt anyone there.", "Fichier déplacé dans quarantine/. Incident " + id + " ouvert. Il ne peut plus faire de mal."), "sb", function () { sfx("blip"); logTrap("malware", id); }, 1000],
-      ["  " + L("quarantine report, line 1: ", "rapport de quarantaine, ligne 1" + NB + ": ") + hint, "dim", null, 1000],
-      [L("...Reports are supposed to be private.", "...Les rapports sont censés être privés."), "sb"]
+      [L("Malware scan: " + file + " matches Script.Kiddie.A. Blocked.", "Analyse antimaliciel" + NB + ": " + file + " correspond à Script.Kiddie.A. Bloqué."), "alert", as("panic", L("Malware!", "Maliciel!"), function () { alarm("alarm"); }), 1300],
+      [L("File moved to quarantine/. Incident " + id + " opened. It can't hurt anyone there.", "Fichier déplacé dans quarantine/. Incident " + id + " ouvert. Il ne peut plus faire de mal."), "sb", as("smile", L("Quarantined.", "En quarantaine."), function () { sfx("blip"); logTrap("malware", id); }), 1000],
+      ["  " + L("quarantine report, line 1: ", "rapport de quarantaine, ligne 1" + NB + ": ") + hint, "dim", as("worried", L("That's private!", "C’est privé!")), 1000],
+      [L("...Reports are supposed to be private.", "...Les rapports sont censés être privés."), "sb", bye(2600)]
     ], 400);
   }
 
@@ -527,6 +620,7 @@
     el.classList.add("is-open");
     open = true;
     sfx("menuOpen", { gain: 0.6 });
+    if (window.ggBuddy) window.ggBuddy.load(); // so he's ready if a trap goes off
     setTimeout(function () { input.focus(); }, 30);
   }
   function close() {
@@ -569,6 +663,8 @@
     if (held && e.target.closest && e.target.closest("[data-breach]")) { e.preventDefault(); e.stopImmediatePropagation(); held = false; }
   }, true);
   document.addEventListener("contextmenu", function (e) { if (e.target.closest && e.target.closest("[data-breach]")) e.preventDefault(); });
+
+  window.addEventListener("resize", budPlace);
 
   window.ggTerminal = { open: openTerm, close: close, isOpen: function () { return open; } };
 })();

@@ -1846,6 +1846,25 @@ html.warp-arriving body { visibility: hidden; }
 .term__line--alert { color: #FFB3B3; }
 .term__line--alert .term__sb { background: #FF6B6B; color: #2A0A0A; }
 
+/* SystemBuddy himself, at the terminal's corner while a trap plays out */
+.term-buddy { position: fixed; z-index: 1201; pointer-events: none; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35)); }
+.term-buddy__say {
+  position: fixed;
+  z-index: 1202;
+  max-width: 14rem;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #8FCBF5;
+  border-radius: 12px 12px 3px 12px;
+  background: #0F1A2E;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  color: #DCEBFF;
+  font: 600 0.9rem/1.3 var(--font-head);
+  pointer-events: none;
+}
+.term-buddy__say.is-in { animation: buddy-say 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes buddy-say { from { opacity: 0; transform: translateY(4px) scale(0.92); } }
+
 /* The honeypot: flag.txt sets off a SystemBuddy alert inside the terminal */
 .term.is-alarm { animation: term-alarm 0.6s ease-in-out 2; }
 @keyframes term-alarm {
@@ -1887,7 +1906,7 @@ html.warp-arriving body { visibility: hidden; }
 .term__form { display: flex; gap: 8px; align-items: center; padding: 6px 14px 12px; }
 .term__prompt { flex: none; color: #7EE2A8; }
 .term__in { flex: 1; min-width: 0; padding: 2px 0; border: 0; background: none; color: #FFFFFF; font: inherit; caret-color: #7EE2A8; outline: none; }
-@media (prefers-reduced-motion: reduce) { .term, .term__pop { transition: none; } .term.is-alarm { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .term, .term__pop { transition: none; } .term.is-alarm, .term-buddy__say.is-in { animation: none; } }
 
 /* ---------- The vault (vault.html): the end of the security challenge ---------- */
 .vault { padding-block: clamp(3rem, 10vw, 6rem); }
