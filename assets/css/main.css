@@ -2016,9 +2016,10 @@ html.lang-pending body { visibility: hidden; }
   left: 50%;
   bottom: max(20px, env(safe-area-inset-bottom));
   z-index: 1300;
+  width: max-content;
   max-width: min(34rem, calc(100% - 28px));
   margin: 0;
-  padding: 11px 18px;
+  padding: 12px 18px;
   border-radius: 14px;
   background: var(--ink, #1A2235);
   color: var(--paper, #F7F8FA);
@@ -2028,10 +2029,25 @@ html.lang-pending body { visibility: hidden; }
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
   transform: translate(-50%, 140%);
   opacity: 0;
-  transition: transform 0.45s cubic-bezier(.2, .8, .2, 1.2), opacity 0.3s;
-  pointer-events: none;
+  transition: transform 0.45s cubic-bezier(.2, .8, .2, 1.2), opacity 0.3s, visibility 0.3s;
+  visibility: hidden;
 }
-.lang-toast.is-on { transform: translate(-50%, 0); opacity: 1; }
+.lang-toast.is-on { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
+.lang-toast p { margin: 0; }
+.lang-toast p + p { margin-top: 8px; font-size: 0.9rem; }
 .lang-toast b { font-family: var(--font-head); }
-.lang-toast kbd { font: 600 0.85em var(--font-mono, ui-monospace, monospace); padding: 1px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.16); }
+/* the note is dark on a light page and light on a dark one, so its key and button take its own colours */
+.lang-toast kbd { color: inherit; background: transparent; border-color: currentColor; box-shadow: 0 2px 0 currentColor; padding: 0 0.4em; }
+.lang-toast__undo {
+  font: 600 0.88rem/1 var(--font-head);
+  color: var(--ink, #1A2235);
+  background: var(--paper, #F7F8FA);
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 13px;
+  margin-right: 4px;
+  cursor: pointer;
+}
+.lang-toast__undo:hover { filter: brightness(0.92); }
+.lang-toast__undo:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .lang-toast { transition: opacity 0.2s; transform: translate(-50%, 0); } }

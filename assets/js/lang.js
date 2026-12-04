@@ -83,23 +83,38 @@
     }
   }
 
-  // A little note at the bottom of the screen, in the language you just chose.
+  // A little note at the bottom of the screen, in the language you just chose,
+  // with a button to switch straight back. It stays while the pointer is on it.
   var note = null, noteTimer = 0;
+  function hideSoon(ms) {
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () { if (note) note.classList.remove("is-on"); }, ms);
+  }
   function toast() {
     if (!note) {
-      note = document.createElement("p");
+      note = document.createElement("div");
       note.className = "lang-toast";
       note.setAttribute("role", "status");
+      note.addEventListener("click", function (e) {
+        if (e.target.closest(".lang-toast__undo")) set(fr() ? "en" : "fr");
+      });
+      note.addEventListener("pointerenter", function () { clearTimeout(noteTimer); });
+      note.addEventListener("pointerleave", function () { hideSoon(2500); });
+      note.addEventListener("focusin", function () { clearTimeout(noteTimer); });
+      note.addEventListener("focusout", function () { hideSoon(2500); });
       document.body.appendChild(note);
     }
     note.innerHTML = fr()
-      ? "<b>Bonjour!</b> Le site est maintenant en français. Tapez <kbd>hello</kbd> pour revenir à l’anglais."
-      : "<b>Hello!</b> The site's back in English. Type <kbd>bonjour</kbd> any time for French.";
+      ? "<p><b>Bonjour!</b> Le site est maintenant en français.</p>" +
+        "<p><button type=\"button\" class=\"lang-toast__undo\">Revenir à l’anglais</button>" +
+        " <span>ou tapez le mot <kbd>hello</kbd> au clavier</span></p>"
+      : "<p><b>Hello!</b> The site's back in English.</p>" +
+        "<p><button type=\"button\" class=\"lang-toast__undo\">Back to French</button>" +
+        " <span>or type the word <kbd>bonjour</kbd> on your keyboard</span></p>";
     note.classList.remove("is-on");
     void note.offsetWidth;
     note.classList.add("is-on");
-    clearTimeout(noteTimer);
-    noteTimer = setTimeout(function () { note.classList.remove("is-on"); }, 4200);
+    hideSoon(7000);
   }
 
   // Listen for the words. Letters typed into a text box don't count, so
