@@ -301,9 +301,13 @@
   }
 
   function typing(t) { return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable); }
+  // The key left of 1 opens it on any keyboard: that's ` on an English one,
+  // but # or a dead accent on a Canadian French one, so the physical key counts too.
   document.addEventListener("keydown", function (e) {
-    if (e.key === "`" || (e.key === "Escape" && open)) {
-      if (e.key === "`" && typing(e.target) && e.target !== input) return;
+    var tick = e.key === "`" || e.code === "Backquote";
+    if (tick || (e.key === "Escape" && open)) {
+      if (tick && typing(e.target) && e.target !== input) return;
+      if (tick && e.target === input && e.key !== "`") return; // let # be typed in the terminal
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
       if (open) close(); else openTerm();
