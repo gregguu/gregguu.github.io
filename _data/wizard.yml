@@ -79,6 +79,14 @@
     - "Appuyez sur la touche à gauche du 1, le petit accent grave, et un terminal vous répondra. Tapez aide."
     - "SystemBuddy écoute la touche de l’accent grave. Essayez sudo hire-gregory, si vous l’osez."
 
+- id: traps
+  tips:
+    - "The terminal is guarded. Play the hacker in there and SystemBuddy fights back, and it talks too much when it does."
+    - "Try to break into the terminal. Peek at hidden files, scan it, force a login. SystemBuddy always lets something slip."
+  fr:
+    - "Le terminal est gardé. Jouez au pirate là-dedans et SystemBuddy riposte, et il en dit trop quand il le fait."
+    - "Essayez de pénétrer dans le terminal. Regardez les fichiers cachés, balayez-le, forcez une connexion. SystemBuddy laisse toujours échapper quelque chose."
+
 - id: vault
   tips:
     - "There is a vault on this site that no page links to. The robots know where it is."

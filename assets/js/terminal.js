@@ -12,9 +12,14 @@
  * It answers in French in bonjour mode (lang.js), and "bonjour" / "hello"
  * here switch the whole site, which is the way to do it on a phone.
  *
- * flag.txt is bait: reading it sets off SystemBuddy, which pops up a
- * security alert, cuts the guest off for a moment, then lets them back in
- * with a note it shouldn't have shown (the real way to the flag).
+ * SystemBuddy guards it, and anyone who plays hacker sets off a trap:
+ *   cat flag.txt        a honeypot: an alert pops up and access is cut for a moment
+ *   cat .env            a canary token: the "admin token" is revoked on the spot
+ *   su, ssh, sudo su    brute-force protection: three tries, then a lockout
+ *   nmap                intrusion prevention: the scan slows to a crawl, then it's blocked
+ *   wget, curl, ./x     malware scanning: the file goes straight to quarantine
+ * Each one logs an incident and ends by letting slip a hint about one of the
+ * site's secrets. The second time, SystemBuddy just warns and repeats the hint.
  */
 (function () {
   "use strict";
@@ -103,13 +108,15 @@
     },
     whoami: function () {
       line(flagged() ? L("root (you captured the flag. respect.)", "root (vous avez capturé le drapeau. respect.)")
-        : incident() ? L("guest (on SystemBuddy's watch list)", "invité (sur la liste de surveillance de SystemBuddy)") : L("guest", "invité"));
+        : incident() || caught() ? L("guest (on SystemBuddy's watch list)", "invité (sur la liste de surveillance de SystemBuddy)") : L("guest", "invité"));
     },
     about: function () { CMDS.cat(["about.txt"]); },
     ls: function (args) {
       if (args[0] === "projects" || args[0] === "projects/") return CMDS.projects();
+      if (args[0] === "quarantine" || args[0] === "quarantine/") return line(caught("malware") ? L("ls: cannot open directory 'quarantine/': Permission denied (quarantined by SystemBuddy)", "ls" + NB + ": impossible d’ouvrir le dossier 'quarantine/'" + NB + ": permission refusée (mis en quarantaine par SystemBuddy)") : L("ls: cannot access 'quarantine/': No such file or directory", "ls" + NB + ": impossible d’accéder à 'quarantine/'" + NB + ": aucun fichier ou dossier de ce nom"), "err");
       if (args[0] === "secrets" || args[0] === "secrets/") return line(L("ls: cannot open directory 'secrets/': Permission denied. Ask the wizard.", "ls" + NB + ": impossible d’ouvrir le dossier 'secrets/'" + NB + ": permission refusée. Demandez au sorcier."), "err");
-      line("about.txt  flag.txt  projects/  secrets/  skills.txt");
+      var all = args.some(function (a) { return /^-\w*a/.test(a); }); // ls -a, -la, -al...
+      line((all ? ".  ..  .env  " : "") + "about.txt  flag.txt  projects/  " + (caught("malware") ? "quarantine/  " : "") + "secrets/  skills.txt");
     },
     cat: function (args) {
       var f = (args[0] || "").replace(/^(\.|~)\//, "");
@@ -133,6 +140,8 @@
         });
       }
       if (f === "flag.txt") return honeypot();
+      if (f === ".env") return canary();
+      if (/^quarantine\//.test(f)) return line(L("cat: " + f + ": Permission denied (quarantined by SystemBuddy)", "cat" + NB + ": " + f + NB + ": permission refusée (mis en quarantaine par SystemBuddy)"), "err");
       if (/^secrets\//.test(f)) return line(L("cat: " + f + ": Permission denied", "cat" + NB + ": " + f + NB + ": permission refusée"), "err");
       line(L("cat: " + f + ": No such file or directory", "cat" + NB + ": " + f + NB + ": aucun fichier ou dossier de ce nom"), "err");
     },
@@ -216,8 +225,14 @@
         ], 420, function () { setTimeout(function () { go(data.contact || "/contact/"); }, 500); });
         return;
       }
+      if (/^(su|-i|-s|bash|sh|su-root|-u-root.*)$/.test(what)) return bruteForce("root");
       if (/^rm-+rf/.test(what)) { line(L("Nice try.", "Bel essai."), "err"); return line(L("Everything's already back where it was.", "Tout est déjà remis en place."), "sb"); }
-      lines([L("guest is not in the sudoers file. This incident will be reported.", "invité ne figure pas dans le fichier sudoers. Cet incident sera signalé."), L("(Except: sudo hire-gregory. That one always works.)", "(Sauf" + NB + ": sudo hire-gregory. Celle-là marche toujours.)")], "err");
+      var rid = newId();
+      slowly([
+        [L("guest is not in the sudoers file. This incident will be reported.", "invité ne figure pas dans le fichier sudoers. Cet incident sera signalé."), "err", null, 500],
+        [L("Reported. Incident " + rid + " opened (P3, Security).", "Signalé. Incident " + rid + " ouvert (P3, Sécurité)."), "sb", function () { sfx("ping"); }, 300],
+        [L("(Except: sudo hire-gregory. That one always works.)", "(Sauf" + NB + ": sudo hire-gregory. Celle-là marche toujours.)"), "dim"]
+      ], 300);
     },
     rm: function (args) {
       if (args.join(" ").indexOf("-rf") >= 0) { line(L("rm: permission denied", "rm" + NB + ": permission refusée"), "err"); return line(L("Nice try. I'm watching.", "Bel essai. Je vous surveille."), "sb"); }
@@ -243,10 +258,21 @@
       line(L("Woof. He shows up when he wants to. Be quick.", "Wouf. Il arrive quand ça lui chante. Soyez rapide."));
       if (window.ggDog) setTimeout(function () { close(); window.ggDog.come(); }, 900);
     },
+    su: function (args) { bruteForce(args[0] && args[0] !== "-" ? args[0] : "root"); },
+    ssh: function (args) {
+      var to = (args.filter(function (a) { return a.charAt(0) !== "-"; })[0] || "root@systembuddy.net");
+      bruteForce(to.indexOf("@") > 0 ? to.split("@")[0] : "root", to.indexOf("@") > 0 ? to.split("@")[1] : to);
+    },
+    nmap: function (args) { portScan(args.filter(function (a) { return a.charAt(0) !== "-"; })[0] || "systembuddy.net"); },
+    wget: function (args) {
+      var url = args.filter(function (a) { return a.charAt(0) !== "-"; })[0] || "";
+      malware(((url.split("?")[0].match(/[^/]+$/) || [""])[0]) || "exploit.sh", true);
+    },
     man: function (args) { line(args[0] ? L("No manual entry for " + args[0] + ". Try help.", "Aucune page de manuel pour " + args[0] + ". Essayez aide.") : L("What manual page do you want?", "Quelle page de manuel voulez-vous?")); },
     uptime: function () { line(L("up 10+ years, 1 user, load average: coffee, coffee, coffee", "en marche depuis plus de 10 ans, 1 utilisateur, charge moyenne" + NB + ": café, café, café")); }
   };
   CMDS.hi = CMDS.hello; CMDS.quit = CMDS.exit; CMDS.cls = CMDS.clear; CMDS.dir = CMDS.ls; CMDS.type = CMDS.cat;
+  CMDS.login = CMDS.su; CMDS.masscan = CMDS.nmap; CMDS.portscan = CMDS.nmap; CMDS.curl = CMDS.wget;
   // every way of looking inside a file falls for the bait too
   ["less", "more", "head", "tail", "nano", "vim", "vi"].forEach(function (k) { CMDS[k] = CMDS.cat; });
   // French names for the same commands
@@ -290,10 +316,10 @@
     setTimeout(function () { p.remove(); }, 220);
   }
   // while access is "removed", the prompt says so and nothing can be typed
-  function revoke(on) {
+  function revoke(on, label) {
     revoked = on;
     el.classList.toggle("is-revoked", on);
-    el.querySelector(".term__prompt").textContent = on ? L("[access revoked]", "[accès révoqué]") : PROMPT;
+    el.querySelector(".term__prompt").textContent = on ? label || L("[access revoked]", "[accès révoqué]") : PROMPT;
     input.disabled = on;
     if (!on && open) setTimeout(function () { input.focus(); }, 30);
   }
@@ -336,6 +362,115 @@
     ], 400);
   }
 
+  // ---------- the other traps ----------
+  // which ones have gone off this visit, and the incident each one opened
+  var TRAPS = "gg-sb-traps";
+  function trapLog() { try { return JSON.parse(sessionStorage.getItem(TRAPS) || "{}"); } catch (e) { return {}; } }
+  function caught(name) { var log = trapLog(); return name ? log[name] : Object.keys(log).length > 0; }
+  function newId() { return "SB-" + (4000 + Math.floor(Math.random() * 6000)); }
+  function logTrap(name, id) {
+    var log = trapLog();
+    log[name] = id;
+    try { sessionStorage.setItem(TRAPS, JSON.stringify(log)); } catch (e) { /* private mode */ }
+    watched();
+  }
+  // a lockout with a countdown in the prompt
+  function lockFor(sec) {
+    var left = sec;
+    function label() { return L("[locked: " + left + "s]", "[verrouillé" + NB + ": " + left + NB + "s]"); }
+    revoke(true, label());
+    var tick = setInterval(function () {
+      left--;
+      if (!revoked || left <= 0) { clearInterval(tick); return; }
+      el.querySelector(".term__prompt").textContent = label();
+    }, 1000);
+  }
+  function alarm(sound) { sfx(sound || "error"); flash(); }
+
+  // cat .env: a canary token. The "admin token" in it is bait, and reading it trips an alert.
+  function canary() {
+    var hint = L("New keys are kept behind the GG logo up top. Knock five times.", "Les nouvelles clés sont rangées derrière le logo GG, en haut. Cognez cinq fois.");
+    var bait = [["SB_ADMIN_USER=admin", null, null, 200], ["SB_ADMIN_TOKEN=canary-7f3a-91c2-not-a-real-token", null, null, 700]];
+    var id = caught("canary");
+    if (id) return slowly(bait.concat([
+      [L("Canary token tripped again. It was revoked last time, by the way. (" + id + ")", "Jeton canari déclenché encore une fois. Il a déjà été révoqué, en passant. (" + id + ")"), "alert", alarm, 600],
+      [L("Still want the new key? ", "Vous voulez toujours la nouvelle clé? ") + hint, "sb"]
+    ]), 300);
+    id = newId();
+    slowly(bait.concat([
+      [L("Canary token tripped: someone just read SB_ADMIN_TOKEN.", "Jeton canari déclenché" + NB + ": quelqu’un vient de lire SB_ADMIN_TOKEN."), "alert", function () { alarm("alarm"); }, 1300],
+      [L("Token revoked and rotated. Incident " + id + " opened. The admin's phone just buzzed.", "Jeton révoqué et remplacé. Incident " + id + " ouvert. Le téléphone de l’admin vient de vibrer."), "sb", function () { sfx("ping"); logTrap("canary", id); }, 1000],
+      ["  " + L("rotation-note.txt: ", "note-rotation.txt" + NB + ": ") + hint, "dim", null, 1000],
+      [L("...That note wasn't for you.", "...Cette note ne vous était pas destinée."), "sb"]
+    ]), 400);
+  }
+
+  // su, ssh, login, sudo su: a little password-guessing script runs, and gets locked out
+  function bruteForce(user, host) {
+    var where = user + "@" + (host || "systembuddy.net");
+    var hint = L("Last intruder skipped the door and dug through the walls: hold a click on an empty spot of any page but home.", "Le dernier intrus a évité la porte et a creusé les murs" + NB + ": maintenez un clic sur un espace vide de n’importe quelle page sauf l’accueil.");
+    var tries = [[L("Connecting to ", "Connexion à ") + where + "...", "dim", null, 500]];
+    ["admin", "password", "hunter2"].forEach(function (pw) { tries.push([L("Trying " + user + " / " + pw + "... denied.", "Essai " + user + " / " + pw + "... refusé."), "err", function () { sfx("key", { gain: 0.5 }); }, 450]); });
+    var id = caught("brute");
+    if (id) return slowly(tries.concat([
+      [L("Locked out again. Three tries, same result. (" + id + ")", "Encore verrouillé. Trois essais, même résultat. (" + id + ")"), "alert", alarm, 600],
+      [L("Forcing the door won't work. ", "Forcer la porte ne marchera pas. ") + hint, "sb"]
+    ]), 400);
+    id = newId();
+    slowly(tries.concat([
+      [L("Brute-force protection: 3 failed logins for " + user + ". guest is locked out.", "Protection contre la force brute" + NB + ": 3 connexions ratées pour " + user + ". invité est verrouillé."), "alert", function () { alarm(); lockFor(5); }, 5200],
+      [L("Lockout lifted. Incident " + id + " logged, and logins are rate limited now.", "Verrouillage levé. Incident " + id + " consigné, et les connexions sont maintenant limitées."), "sb", function () { revoke(false); sfx("blip"); logTrap("brute", id); }, 1000],
+      ["  audit.log" + L("", NB) + ": " + hint, "dim", null, 1000],
+      [L("...I should stop printing the audit log.", "...Je devrais arrêter d’afficher le journal d’audit."), "sb"]
+    ]), 400);
+  }
+
+  // nmap: a port scan. SystemBuddy slows every answer down (a tarpit), then blocks it.
+  function portScan(host) {
+    var open = L("open", "ouvert"), filt = L("filtered", "filtré");
+    var power = ["9000/tcp  " + open + "  " + L("power?   (what happens past nine thousand?)", "puissance?   (que se passe-t-il après neuf mille?)"), null];
+    var id = caught("scan");
+    if (id) return slowly([
+      [L("Starting scan of " + host + "...", "Début du balayage de " + host + "..."), "dim", null, 500],
+      [L("Port scan detected again. The tarpit never turned off. (" + id + ")", "Balayage de ports détecté encore une fois. Le ralentisseur n’a jamais été désactivé. (" + id + ")"), "alert", alarm, 2600],
+      power.concat([null, 700]),
+      [L("Blocked. And still not sure why that port answers.", "Bloqué. Et toujours pas sûr de savoir pourquoi ce port répond."), "sb"]
+    ], 400);
+    id = newId();
+    slowly([
+      [L("Starting scan of " + host + " (1000 ports)...", "Début du balayage de " + host + " (1000 ports)..."), "dim", null, 600],
+      ["22/tcp    " + open + "  ssh", null, null, 300],
+      ["80/tcp    " + open + "  http", null, null, 300],
+      ["443/tcp   " + open + "  https", null, null, 500],
+      [L("Port scan detected. Tarpit on: every answer from here gets slower.", "Balayage de ports détecté. Ralentisseur activé" + NB + ": chaque réponse sera plus lente."), "alert", alarm, 1000],
+      ["3306/tcp  " + filt, null, null, 1500],
+      ["8080/tcp  " + filt, null, null, 2400],
+      power.concat([null, 1000]),
+      [L("Scan blocked. Incident " + id + " opened. That last port shouldn't have answered.", "Balayage bloqué. Incident " + id + " ouvert. Ce dernier port n’aurait pas dû répondre."), "sb", function () { sfx("blip"); logTrap("scan", id); }]
+    ], 400);
+  }
+
+  // wget, curl, ./script: the download is scanned, caught, and quarantined
+  function malware(file, download) {
+    file = String(file).replace(/^\.\//, "").slice(0, 40) || "exploit.sh";
+    var hint = L("# step 1: flip the site to night and watch the sky split", "# étape 1" + NB + ": passer le site en mode nuit et regarder le ciel se fendre");
+    var start = download ? [L("Downloading " + file + "... 100%", "Téléchargement de " + file + "... 100" + NB + "%"), "dim", null, 600] : [L("Running " + file + "...", "Exécution de " + file + "..."), "dim", null, 500];
+    var id = caught("malware");
+    if (id) return slowly([
+      start,
+      [L("Quarantined again: " + file + ". That's quite a collection you're building. (" + id + ")", "Encore en quarantaine" + NB + ": " + file + ". Toute une collection que vous bâtissez là. (" + id + ")"), "alert", alarm, 600],
+      [L("Same note as last time: ", "Même note que la dernière fois" + NB + ": ") + hint, "sb"]
+    ], 400);
+    id = newId();
+    slowly([
+      start,
+      [L("Malware scan: " + file + " matches Script.Kiddie.A. Blocked.", "Analyse antimaliciel" + NB + ": " + file + " correspond à Script.Kiddie.A. Bloqué."), "alert", function () { alarm("alarm"); }, 1300],
+      [L("File moved to quarantine/. Incident " + id + " opened. It can't hurt anyone there.", "Fichier déplacé dans quarantine/. Incident " + id + " ouvert. Il ne peut plus faire de mal."), "sb", function () { sfx("blip"); logTrap("malware", id); }, 1000],
+      ["  " + L("quarantine report, line 1: ", "rapport de quarantaine, ligne 1" + NB + ": ") + hint, "dim", null, 1000],
+      [L("...Reports are supposed to be private.", "...Les rapports sont censés être privés."), "sb"]
+    ], 400);
+  }
+
   function run(raw) {
     if (busy) { queue.push(raw); return; }
     var text = raw.trim();
@@ -344,6 +479,8 @@
     hist.push(text); hi = hist.length;
     var parts = text.split(/\s+/), name = parts.shift().toLowerCase();
     if (name === "rm" && /-rf/.test(text) && /\//.test(text)) return CMDS.sudo(["rm", "-rf"]);
+    if (/^\.\/./.test(name)) return malware(name, false); // ./exploit.sh
+    if (/^(bash|sh|zsh|python3?|node|perl|ruby)$/.test(name) && parts[0]) return malware(parts[0], false);
     var fn = CMDS[name];
     if (fn) fn(parts); else line(L("sb: command not found: " + name + ". Try help.", "sb" + NB + ": commande introuvable" + NB + ": " + name + ". Essayez aide."), "err");
   }
@@ -379,7 +516,7 @@
       else if (e.key.length === 1) sfx("key", { gain: 0.25 });
     });
     lines([L("SystemBuddy OS 26.12 (sb-sh). Made up, just for fun.", "SystemBuddy OS 26.12 (sb-sh). Inventé, juste pour le plaisir."), L("Type help to see the commands.", "Tapez aide pour voir les commandes.")], "dim");
-    if (incident()) watched(); // SystemBuddy remembers for the rest of the visit
+    if (incident() || caught()) watched(); // SystemBuddy remembers for the rest of the visit
   }
   function openTerm() {
     if (open) return;
