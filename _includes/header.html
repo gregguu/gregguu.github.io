@@ -1,6 +1,6 @@
 <header class="site-header">
   <div class="wrap site-header__inner">
-    <a class="wordmark" href="{{ '/' | relative_url }}" aria-label="{{ site.data.profile.name }}, home" data-fr-label="{{ site.data.profile.name }}, accueil"><img class="wordmark__logo" src="{{ '/assets/img/favicon.svg' | relative_url }}?v=gg" alt="" width="30" height="30"><span class="wordmark__name">{{ site.data.profile.name }}</span></a>
+    <a class="wordmark" href="{{ '/' | relative_url }}" aria-label="{{ site.data.profile.name }}, home" data-fr-label="{{ site.data.profile.name }}, accueil"><img class="wordmark__logo" src="{{ '/assets/img/favicon.svg' | relative_url }}?v=gg" alt="" width="30" height="30">{% assign pf = site.data.profile %}<span class="wordmark__name"><span class="gg-a">{{ pf.first_name | slice: 0 }}</span>{{ pf.first_name | slice: 1, 99 }} <span class="gg-b">{{ pf.last_name | slice: 0 }}</span>{{ pf.last_name | slice: 1, 99 }}</span></a>
     <div class="site-header__end">
       <nav class="site-nav" aria-label="Main" data-fr-label="Principal">
         <ul>

@@ -27,6 +27,10 @@
   --signal-deep: #1A3299;
   --space: #131B33;
   --amber: #F2A33A;
+  /* the two G's of the name match the GG logo: light G, orange G. On light
+     paper the light G becomes ink and the orange deepens so it stays readable */
+  --gg-a: var(--ink);
+  --gg-b: #C46A0A;
 
   /* Colours that change with the theme */
   --header-bg: rgba(238, 241, 245, 0.86);
@@ -78,6 +82,8 @@
 /* Dark theme: the head script sets data-theme before the page draws */
 :root[data-theme="dark"] {
   --paper: #0E1424;
+  --gg-a: #EEF1F5;
+  --gg-b: #F2A33A;
   --paper-2: #182139;
   --ink: #E4E9F2;
   --slate: #9CA6BE;
@@ -568,7 +574,9 @@ a:hover { color: var(--signal-deep); text-decoration-thickness: 2px; text-underl
   letter-spacing: -0.02em;
   margin: 0 0 0.4em;
 }
-.field__name span { display: block; }
+.field__name > span { display: block; }
+.gg-a { color: var(--gg-a); }
+.gg-b { color: var(--gg-b); }
 .field__line { width: fit-content; font-size: var(--step-1); line-height: 1.45; max-width: 21em; }
 
 /* Each project is an asteroid: field.js draws the rock, this is the link on top */
@@ -845,7 +853,7 @@ kbd {
   }
   .field__intro { padding-top: 1.25rem; }
   .field__name { font-size: clamp(2rem, 9vw, 2.75rem); line-height: 1; margin-bottom: 0.3em; }
-  .field__name span { display: inline; }
+  .field__name > span { display: inline; }
   .field__line { font-size: 1rem; line-height: 1.4; }
   .rock { --size: var(--rock-size, 82px); left: var(--mx); top: var(--my); }
   .field--tight .rock__sub { display: none; }
