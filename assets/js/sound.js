@@ -184,6 +184,12 @@
     // the game on the home page (only what you do makes noise, not the autopilot)
     shoot: function () { tone({ f: 900, to: 260, a: 0.002, r: 0.07, vol: 0.035, type: "square", lp: 2500 }); },
     hit: function () { noise({ f: 2500, a: 0.001, r: 0.04, vol: 0.05 }); },
+    // a wizard's wooden staff on the ship's hull: a knock with a little ring
+    bonk: function () {
+      tone({ f: 540, to: 250, slide: 0.07, a: 0.001, r: 0.09, vol: 0.09, type: "triangle" });
+      noise({ f: 1800, q: 3, a: 0.001, r: 0.03, vol: 0.05 });
+      tone({ f: 1480, at: 0.01, a: 0.001, r: 0.22, vol: 0.018, type: "sine" });
+    },
     smash: function () { noise({ type: "lowpass", f: 1400, to: 200, a: 0.003, r: 0.25, vol: 0.12 }); },
     crack: function () {
       noise({ type: "lowpass", f: 2000, to: 250, a: 0.003, r: 0.35, vol: 0.18 });
@@ -353,6 +359,7 @@
   LEVEL.suck = 1;
   LEVEL.drop = 1.05; // a little under the pickup sound
   LEVEL.heal = 1.9; // about as loud as the other pickups
+  LEVEL.bonk = 1.3;
   LEVEL.error = 0.34; // the buzz in the secret's stories, about as loud as the skull's laugh
   LEVEL.ping = 2.25;
   LEVEL.charge = 1.05;

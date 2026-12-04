@@ -13,6 +13,12 @@
  *
  * Only the ship you're flying can catch him, not the autopilot. Pixel art in
  * detailed graphics, flat shapes in simple. Not shown with reduced motion.
+ *
+ * If nobody touches the page for a while, the ship falls asleep. A wizard who
+ * comes by then may tiptoe up, bonk it with his staff a few times, say
+ * something about being stuck in a 2D world, and run. Each robe has its own
+ * lines (_data/wizard_afk.yml). Once per nap, and never while you're playing:
+ * touch anything and he takes off.
  */
 (function () {
   "use strict";
@@ -24,6 +30,8 @@
   var CPS = 34;                         // letters a second when he talks
   var READ = 1.9;                       // how long he waits after the last letter
   var PX = 2;                           // size of one pixel of his picture (3 on wide screens)
+  var BONK_CHANCE = 0.7;                // a wizard who finds the ship asleep goes over to bonk it this often
+  var SNEAK = 95, BONKS = 3, BONK_T = 0.55, SWING = 0.45; // tiptoe speed, how many bonks, each one's length, how far he swings
   var TAU = Math.PI * 2;
 
   // his robe and hat, a different one each visit (h and r are the shadows),
@@ -104,8 +112,9 @@
     var say = document.querySelector("[data-wizard-say]");
     var data = document.querySelector("[data-wizard-tips]");
     if (!field || !say || mq("(prefers-reduced-motion: reduce)")) return null;
-    var eggs = [];
+    var eggs = [], afk = {};
     try { eggs = JSON.parse(data.textContent) || []; } catch (e) { eggs = []; }
+    try { afk = JSON.parse(document.querySelector("[data-wizard-afk]").textContent) || {}; } catch (e) { afk = {}; }
     eggs = eggs.filter(function (e) { return e && e.tips && e.tips.length; });
     if (!eggs.length) return null;
     var sayText = say.querySelector(".wizard-say__text"), sayRead = say.querySelector("[data-wizard-read]");
@@ -137,6 +146,7 @@
     function on(t, type, fn, opt) { t.addEventListener(type, fn, opt); offs.push(function () { t.removeEventListener(type, fn, opt); }); }
 
     var wiz = null, nextAt = rand(FIRST), lastRobe = -1, puffs = [], bubbleOff = 0;
+    var napBonked = false; // one bonking per nap
 
     // ---------- which secret he tells ----------
     function nextTip() {
@@ -155,6 +165,41 @@
       // in bonjour mode he speaks French (the fr: tips), when there are any
       var list = window.ggLang && window.ggLang.fr() && egg.fr && egg.fr.length ? egg.fr : egg.tips;
       return String(list[(Math.random() * list.length) | 0]);
+    }
+
+    // what this wizard says when he finds the ship asleep
+    function afkLine(robe) {
+      var set = afk[robe.name] || {};
+      var list = window.ggLang && window.ggLang.fr() && set.fr && set.fr.length ? set.fr : set.en;
+      return list && list.length ? String(list[(Math.random() * list.length) | 0]) : null;
+    }
+
+    // ---------- bonking the sleeping ship ----------
+    // where the head of his staff is, from his feet, facing right, leaning by a
+    function staffHead(a) {
+      var lx, ly;
+      if (fancy()) { lx = -Math.round((SW + 2) * PX * 0.4) + 13.5 * PX; ly = -(SH + 2) * PX + 2.5 * PX; }
+      else { lx = 6 * PX; ly = -20.5 * PX; }
+      return { x: lx * Math.cos(a) - ly * Math.sin(a), y: lx * Math.sin(a) + ly * Math.cos(a) };
+    }
+    // where to stand so a full swing lands his staff on the ship's near shoulder
+    function bonkSpot(w, s) {
+      var b = bounds(), side = w.x < s.x ? -1 : 1, h = staffHead(SWING);
+      if (side < 0 && s.x - h.x - s.r < b.x0) side = 1;
+      if (side > 0 && s.x + h.x + s.r > b.x1) side = -1;
+      var face = -side, tx = s.x - face * s.r * 0.5, ty = s.y - s.r * 0.3;
+      return inside(tx - face * h.x, ty - h.y);
+    }
+    function bonk(w, s) {
+      var h = staffHead(SWING);
+      if (window.ggField && window.ggField.poke) window.ggField.poke(w.face);
+      sfx("bonk");
+      puff(w.x + w.face * h.x, w.y + h.y, 6, [w.robe.O, "#FFFFFF"], 70);
+    }
+    function startle(w) { // the player's back: he bolts
+      w.lean = 0;
+      w.state = "flee"; w.t = 0; w.stamina = 1.1 + Math.random() * 0.4;
+      sfx("worried", { gain: 0.4 });
     }
 
     // ---------- coming and going ----------
@@ -291,6 +336,7 @@
       }
       if (!wiz) { if (clock >= nextAt) spawn(); return; }
       var w = wiz, F = window.ggField, s = F && F.ship ? F.ship() : null;
+      if (!s || !s.asleep) napBonked = false; // awake again: the next nap can have its own visit
       w.t += dt; w.age += dt; w.blinkCd -= dt;
       var bx = w.x, by = w.y - SH * PX * 0.45; // his middle
       var flying = s && s.player && s.alive, dist = s ? Math.hypot(s.x - bx, s.y - by) : 1e9;
@@ -349,6 +395,27 @@
             closeBubble(3200); // the words stay a moment after he's gone
           }
           break;
+        case "sneak": // tiptoeing up to the sleeping ship
+          if (!s || !s.asleep || s.player) { startle(w); break; }
+          if (moveToward(w, bonkSpot(w, s), SNEAK, dt)) { w.state = "bonk"; w.t = 0; w.bonks = 0; }
+          break;
+        case "bonk": // three knocks with the staff, then he says his piece
+          if (!s || !s.asleep || s.player) { startle(w); break; }
+          w.face = s.x > w.x ? 1 : -1;
+          var n2 = Math.floor(w.t / BONK_T), c = w.t - n2 * BONK_T;
+          if (n2 >= BONKS) {
+            w.lean = 0;
+            if (w.t > BONKS * BONK_T + 0.5) {
+              w.state = "talk"; w.t = 0; w.tip = w.line; w.typed = 0;
+              sfx("aha", { gain: 0.7 });
+              openBubble(w.tip);
+            }
+            break;
+          }
+          // lean back, swing, hold on the hit, come back up
+          w.lean = c < 0.16 ? -0.12 * c / 0.16 : c < 0.24 ? -0.12 + (SWING + 0.12) * (c - 0.16) / 0.08 : c < 0.32 ? SWING : SWING * (1 - (c - 0.32) / (BONK_T - 0.32));
+          if (n2 === w.bonks && c >= 0.24) { w.bonks++; bonk(w, s); }
+          break;
         case "run": // off he goes
         case "leave":
           if (w.state === "run" && Math.random() < dt * 20) puff(w.x - w.face * 8, w.y - 2, 1, ["rgba(160,170,190,0.8)"], 40);
@@ -356,6 +423,12 @@
           break;
       }
       if (w.state === "walk" || w.state === "look") {
+        // the ship's asleep and nobody's around: maybe he goes over and bonks it
+        if (s && s.asleep && !s.player && !napBonked && !w.rolled && w.age > 1.2) {
+          w.rolled = true;
+          var said = Math.random() < BONK_CHANCE ? afkLine(w.robe) : null;
+          if (said) { napBonked = true; w.line = said; w.state = "sneak"; w.t = 0; return; }
+        }
         if (flying && dist < NOTICE) { w.state = "flee"; w.t = 0; w.stamina = 1.2 + Math.random() * 0.5; sfx("worried", { gain: 0.4 }); }
         else if (w.age > STAY) { w.state = "leave"; w.goal = edgeOut(w); }
       }
@@ -368,9 +441,10 @@
       var odd = Math.floor(w.step) % 2;
       return w.speed > 200 ? (odd ? "runA" : "runB") : (odd ? "stepA" : "stepB");
     }
+    function leanOf(w) { return (w.speed > 200 ? 0.14 : w.lean || 0) * w.face; }
     function drawPixel(w) {
       var img = sprite(w.robe, feetFor(w)), iw = img.width * PX, ih = img.height * PX;
-      var lean = w.speed > 200 ? 0.14 * w.face : 0, bob = w.speed ? (Math.floor(w.step) % 2) * PX : 0;
+      var lean = leanOf(w), bob = w.speed ? (Math.floor(w.step) % 2) * PX : 0;
       ctx.save();
       ctx.translate(Math.round(w.x), Math.round(w.y - bob));
       ctx.rotate(lean);
@@ -379,7 +453,7 @@
       ctx.restore();
     }
     function drawSimple(w) { // the same wizard in flat shapes
-      var R = w.robe, lean = w.speed > 200 ? 0.14 * w.face : 0, bob = w.speed ? (Math.floor(w.step) % 2) * 1.5 : 0, odd = Math.floor(w.step) % 2;
+      var R = w.robe, lean = leanOf(w), bob = w.speed ? (Math.floor(w.step) % 2) * 1.5 : 0, odd = Math.floor(w.step) % 2;
       ctx.save();
       ctx.translate(w.x, w.y - bob);
       ctx.rotate(lean);
@@ -410,8 +484,7 @@
       if (!wiz) return;
       var w = wiz, glow = w.state === "talk" ? 1 : 0.55 + 0.25 * Math.sin(clock * 4);
       // the orb on his staff glows (brighter while he talks)
-      var iw = (SW + 2) * PX, ih = (SH + 2) * PX, ox = w.x + w.face * (-Math.round(iw * 0.4) + 13.5 * PX), oy = w.y - ih + 2.5 * PX;
-      if (!fancy()) { ox = w.x + w.face * 6 * PX; oy = w.y - 20.5 * PX; }
+      var head = staffHead(leanOf(w) * w.face), ox = w.x + w.face * head.x, oy = w.y + head.y; // it swings with him
       var g = ctx.createRadialGradient(ox, oy, 0, ox, oy, 14);
       g.addColorStop(0, w.robe.O); g.addColorStop(1, "rgba(255,255,255,0)");
       ctx.globalAlpha = 0.55 * glow; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ox, oy, 14, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;

@@ -1,0 +1,57 @@
+# What each wizard says when he finds the ship asleep (assets/js/wizard.js).
+#
+# Leave the home page alone for a minute and the ship nods off. A wizard who
+# wanders by then may tiptoe up, bonk it with his staff a few times, say one
+# of his lines and run off. It only happens while nobody is touching the page.
+#
+# Each robe has its own voice: the keys match the robe names in wizard.js.
+# He picks one of his lines at random. fr: is said instead in bonjour mode.
+Blue:
+  en:
+    - "Hm. Flat. Completely flat. I knew it, we live in a 2D world."
+    - "Pilot? Hello? Asleep in the middle of a website. Classic."
+  fr:
+    - "Hum. Plat. Complètement plat. Je le savais, on vit dans un monde en 2D."
+    - "Pilote? Allô? Endormi en plein milieu d’un site Web. Classique."
+Violet:
+  en:
+    - "By the stars... it's made of pixels. I'm made of pixels!"
+    - "I sense a cursor out there. Someone stopped moving it."
+  fr:
+    - "Par les étoiles... c’est fait de pixels. Je suis fait de pixels!"
+    - "Je sens un curseur, quelque part. Quelqu’un a arrêté de le bouger."
+Green:
+  en:
+    - "Out of fuel, little one? Or is it your human who ran out?"
+    - "Doesn't move, doesn't grow. Strangest plant I've ever met."
+  fr:
+    - "Plus d’essence, mon petit? Ou c’est ton humain qui est à court?"
+    - "Ça ne bouge pas, ça ne pousse pas. La plante la plus étrange que j’aie vue."
+Red:
+  en:
+    - "WAKE UP! ...Nothing. Fine. I have other pages to haunt."
+    - "Forty years of magic school, and here I am poking a spaceship."
+  fr:
+    - "RÉVEILLE-TOI! ...Rien. Très bien. J’ai d’autres pages à hanter."
+    - "Quarante ans d’école de magie, et me voilà à taper sur un vaisseau spatial."
+Teal:
+  en:
+    - "Fascinating. It runs at sixty frames a second and still won't move."
+    - "Hypothesis: poking it wakes it up. Result: inconclusive. More pokes needed."
+  fr:
+    - "Fascinant. Ça tourne à soixante images par seconde et ça ne bouge toujours pas."
+    - "Hypothèse : le piquer le réveille. Résultat : non concluant. Il faudra d’autres essais."
+Orange:
+  en:
+    - "Boop. Boop. Hehe. It's like a cat, but with rockets."
+    - "Tag, you're it! ...You're asleep? Still counts!"
+  fr:
+    - "Boup. Boup. Hihi. C’est comme un chat, mais avec des fusées."
+    - "Tag, c’est toi! ...Tu dors? Ça compte pareil!"
+Rose:
+  en:
+    - "Sleep well, little ship. I'll watch the screen while your human's away."
+    - "So it's true. We're all just drawn on a canvas. How lovely."
+  fr:
+    - "Dors bien, petit vaisseau. Je surveille l’écran pendant que ton humain est parti."
+    - "C’est donc vrai. On est tous dessinés sur un canevas. Que c’est beau."

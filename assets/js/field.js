@@ -985,6 +985,7 @@
       ship.triple = Math.max(0, ship.triple - dt);
       power = Math.max(0, power - dt);
       ship.hurt = Math.max(0, ship.hurt - dt);
+      ship.bonk = Math.max(0, (ship.bonk || 0) - dt);
 
       // Fires on its own, always
       fireTimer -= dt;
@@ -1477,6 +1478,10 @@
       ctx.translate(s.x, s.y);
       if (s.angle) ctx.rotate(s.angle);
       if (nap.k > 0.01) ctx.rotate(-0.32 * nap.k); // nodding off
+      if (s.bonk > 0) { // a wizard's staff just knocked it: it rocks, and keeps sleeping
+        var bk = s.bonk / 0.5;
+        ctx.rotate(Math.sin((1 - bk) * 24) * 0.22 * bk * s.bonkDir);
+      }
       if (rs >= RS_BUILD0 && rs < RS_BUILT) { // simple graphics: scanned in from the bottom up
         var sk = (rs - RS_BUILD0) / (RS_BUILT - RS_BUILD0);
         ctx.beginPath(); ctx.rect(-30, 20 - 46 * sk, 60, 46 * sk + 4); ctx.clip();
@@ -2035,8 +2040,10 @@
       calm: calm,
       ship: function () {
         if (!ship) return null;
-        return { x: ship.x, y: ship.y, r: ship.r, alive: ship.state === "alive" && !window.ggWarping, player: control === "player" };
-      }
+        return { x: ship.x, y: ship.y, r: ship.r, alive: ship.state === "alive" && !window.ggWarping, player: control === "player", asleep: nap.on && nap.k > 0.6 };
+      },
+      // a wizard bonking the sleeping ship with his staff (dir: the way he hit it)
+      poke: function (dir) { if (ship) { ship.bonk = 0.5; ship.bonkDir = dir < 0 ? -1 : 1; kick(); } }
     };
 
     on(document, "themechange", function () { readColours(); draw(); });
