@@ -7,8 +7,8 @@
 (function () {
   "use strict";
 
-  var CHECK = "f8655eadc73bef3178ca7d0daf3e4af4a0eacf745eb690d60c92b9e7e0550e1f";
-  var LOCKED = "7279d7527c39497bda054910668d93e1ee6fa00b2af93db7dd3ba8900f1ca97a4143";
+  var CHECK = "926b4d806e7188674b7bf9a05cad7efe03a6131650f4666121e0a29f67a9f951";
+  var LOCKED = "0eed9adb5f95a785c3df77dc7d50b5b38255758588ef6962597e9ba7c520b77f3dd7";
 
   function sha256(text) {
     return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) { return new Uint8Array(buf); });
