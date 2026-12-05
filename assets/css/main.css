@@ -657,7 +657,7 @@ html.is-switching-mode body { opacity: 0.4; transition: opacity 0.15s ease; }
   cursor: pointer;
 }
 .field__mode:hover { text-decoration-thickness: 2px; }
-.field__mode-biz, .field__projects { display: none; }
+.field__projects { display: none; }
 .field__name {
   width: fit-content; /* the box hugs the text, so rocks can float beside it */
   font-size: var(--step-5);
@@ -974,8 +974,7 @@ html[data-mode="business"] .field__hint,
 html[data-mode="business"] .wizard-say,
 html[data-mode="business"] [data-breach] { display: none !important; }
 html[data-mode="business"] .field__intro { padding-top: clamp(2.5rem, 9vh, 5rem); pointer-events: auto; }
-html[data-mode="business"] .field__mode-play { display: none; }
-html[data-mode="business"] .field__mode-biz { display: inline; }
+html[data-mode="business"] .field__mode { display: none; } /* already there: the header switch is enough */
 html[data-mode="business"] .field__projects { display: block; margin-top: clamp(2.5rem, 7vh, 4.5rem); margin-bottom: 1.25rem; font-size: var(--step-2); }
 html[data-mode="business"] .field__rocks {
   position: static;
