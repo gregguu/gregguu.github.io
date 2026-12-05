@@ -16,7 +16,7 @@
 
   // the visitor can turn the warp off in the menu
   function animOff() {
-    try { return localStorage.getItem("gg-anim") === "off"; } catch (e) { return false; }
+    try { return !window.ggAnimOn(); } catch (e) { return false; }
   }
 
   function colours() {

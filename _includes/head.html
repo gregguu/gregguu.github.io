@@ -17,8 +17,18 @@
         setTimeout(function () { document.documentElement.classList.remove("lang-pending"); }, 1500);
       }
     } catch (e) {}
+    // Business mode (menu.js): the plain site for recruiters. No game, no
+    // animations, no sound. Every script asks ggAnimOn() before moving anything.
+    var biz = false;
+    try { biz = localStorage.getItem("gg-mode") === "business"; } catch (e) {}
+    if (biz) document.documentElement.setAttribute("data-mode", "business");
+    window.ggBusiness = function () { return biz; };
+    window.ggAnimOn = function () {
+      if (biz) return false;
+      try { return localStorage.getItem("gg-anim") !== "off"; } catch (e) { return true; }
+    };
     // Arriving through a warp jump: hide the page until warp.js opens the portal
-    try {
+    if (!biz) try {
       var w = JSON.parse(sessionStorage.getItem("gg-warp"));
       if (w && Date.now() - w.t < 4000 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         document.documentElement.classList.add("warp-arriving");

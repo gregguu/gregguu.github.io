@@ -35,7 +35,7 @@
   // ---------- the logo that falls apart ----------
   function motionOK() {
     var off = false;
-    try { off = localStorage.getItem("gg-anim") === "off"; } catch (e) { off = false; }
+    try { off = !window.ggAnimOn(); } catch (e) { off = false; }
     return !off && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
   function sfx(name, opt) { if (window.ggSound) window.ggSound.play(name, opt); }

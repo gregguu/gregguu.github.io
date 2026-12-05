@@ -48,7 +48,7 @@
   };
 
   function animOn() {
-    try { return localStorage.getItem("gg-anim") !== "off"; } catch (e) { return true; }
+    try { return window.ggAnimOn(); } catch (e) { return true; }
   }
   function mq(q) { return !!(window.matchMedia && matchMedia(q).matches); }
   function motionOK() { return !mq("(prefers-reduced-motion: reduce)") && animOn(); }

@@ -112,6 +112,7 @@
     var say = document.querySelector("[data-wizard-say]");
     var data = document.querySelector("[data-wizard-tips]");
     if (!field || !say || mq("(prefers-reduced-motion: reduce)")) return null;
+    if (window.ggBusiness && window.ggBusiness()) return null; // no wizards in business mode
     var eggs = [], afk = {};
     try { eggs = JSON.parse(data.textContent) || []; } catch (e) { eggs = []; }
     try { afk = JSON.parse(document.querySelector("[data-wizard-afk]").textContent) || {}; } catch (e) { afk = {}; }

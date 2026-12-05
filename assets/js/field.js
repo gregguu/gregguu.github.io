@@ -21,6 +21,7 @@
   function start() {
     var field = document.querySelector("[data-field]");
     if (!field) return null;
+    if (window.ggBusiness && window.ggBusiness()) return null; // business mode: the projects are a plain grid of cards (main.css)
     var dead = false, offs = [];
     function on(target, type, fn, opt) {
       target.addEventListener(type, fn, opt);
@@ -182,6 +183,7 @@
       var introPad = rect.width < 760 ? 14 : 28;
       avoid(".field__name", introPad);
       avoid(".field__line", introPad);
+      avoid(".field__mode", introPad); // the "switch to business mode" link
       avoid(".field__hud", 16);
       avoid(".field__hint", 12);
 
@@ -426,7 +428,7 @@
     // The animation switch in the menu (and reduced motion) turns the break-apart off:
     // then the card just appears
     function animOn() {
-      try { return localStorage.getItem("gg-anim") !== "off"; } catch (e) { return true; }
+      try { return window.ggAnimOn(); } catch (e) { return true; }
     }
 
     // A project rock giving way: it shudders and glows for a moment, then bursts

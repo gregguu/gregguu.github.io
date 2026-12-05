@@ -216,13 +216,42 @@
     try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; }
   }
   function render() {
-    toggle.setAttribute("aria-checked", warpOn() ? "true" : "false");
-    document.documentElement.setAttribute("data-anim", warpOn() ? "on" : "off"); // the CSS follows it too
+    toggle.setAttribute("aria-checked", warpOn() && !business() ? "true" : "false");
+    document.documentElement.setAttribute("data-anim", window.ggAnimOn() ? "on" : "off"); // the CSS follows it too
   }
   toggle.addEventListener("click", function () {
+    if (business()) return; // off while business mode is on
     try { localStorage.setItem(KEY, warpOn() ? "off" : "on"); } catch (e) { /* storage unavailable */ }
     render();
     sfx(warpOn() ? "on" : "off");
   });
   render();
+
+  // Business mode: one switch for the plain site (no game, animations or
+  // sound), for anyone who just wants the projects. In the header, in the
+  // menu and as a link on the home page. It reloads the page in the new mode;
+  // the visitor's own animation and sound settings come back when it's off.
+  function business() { return !!(window.ggBusiness && window.ggBusiness()); }
+  function renderMode() {
+    var on = business();
+    Array.prototype.forEach.call(document.querySelectorAll("[data-mode-toggle]"), function (b) {
+      if (b.getAttribute("role") === "switch") b.setAttribute("aria-checked", on ? "true" : "false");
+      else if (b.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    // animations and sound are off while it's on: their switches say so and wait
+    Array.prototype.forEach.call(document.querySelectorAll("[data-setting-warp], [data-setting-sound]"), function (b) {
+      if (on) { b.setAttribute("aria-disabled", "true"); b.setAttribute("aria-checked", "false"); }
+      else b.removeAttribute("aria-disabled");
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-mode-toggle]") : null;
+    if (!b) return;
+    e.preventDefault();
+    try { localStorage.setItem("gg-mode", business() ? "play" : "business"); } catch (err) { return; }
+    document.documentElement.classList.add("is-switching-mode");
+    setTimeout(function () { location.reload(); }, 160);
+  });
+  renderMode();
+  document.addEventListener("langchange", renderMode);
 })();

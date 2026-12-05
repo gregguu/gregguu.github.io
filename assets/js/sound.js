@@ -17,6 +17,7 @@
   var last = {};
 
   function enabled() {
+    if (window.ggBusiness && window.ggBusiness()) return false; // business mode is silent
     try { return localStorage.getItem(KEY) !== "off"; } catch (e) { return true; }
   }
 
@@ -476,7 +477,7 @@
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest ? e.target.closest("[data-setting-sound]") : null;
-    if (b) set(!enabled());
+    if (b && !(window.ggBusiness && window.ggBusiness())) set(!enabled()); // (waits while business mode is on)
   });
 
   // wake the engine on the first click or key, so the first sound isn't lost

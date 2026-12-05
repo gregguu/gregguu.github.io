@@ -25,7 +25,7 @@
   var run = null; // the throw in progress
 
   function animOn() {
-    try { return localStorage.getItem("gg-anim") !== "off"; } catch (e) { return true; }
+    try { return window.ggAnimOn(); } catch (e) { return true; }
   }
   function allowed() {
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return false;

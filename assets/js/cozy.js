@@ -47,7 +47,7 @@
   function mq(q) { return window.matchMedia && matchMedia(q).matches; }
   function reduced() {
     var off = false;
-    try { off = localStorage.getItem("gg-anim") === "off"; } catch (e) { /* storage blocked */ }
+    try { off = !window.ggAnimOn(); } catch (e) { /* storage blocked */ }
     return off || mq("(prefers-reduced-motion: reduce)");
   }
   function detailed() {

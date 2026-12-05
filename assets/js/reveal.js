@@ -17,7 +17,7 @@
   "use strict";
 
   function animOn() {
-    try { return localStorage.getItem("gg-anim") !== "off"; } catch (e) { return true; }
+    try { return window.ggAnimOn(); } catch (e) { return true; }
   }
   function each(list, fn) { Array.prototype.forEach.call(list, fn); }
 
