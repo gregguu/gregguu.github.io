@@ -965,10 +965,10 @@ kbd {
 }
 
 /* ---------- Business mode (menu.js) ----------
-   The plain site: the home page drops the game (field.js and wizard.js don't
-   start) and the projects become an ordinary grid of cards. */
+   The plain site: the home page drops the game (no shooting, no wizards) and
+   the projects become an ordinary grid of cards. A few asteroids still drift
+   behind it, and the ship is only the pointer (cursor.js). */
 html[data-mode="business"] .field { min-height: 0; height: auto; overflow: visible; padding-bottom: clamp(3rem, 8vh, 5rem); }
-html[data-mode="business"] .field__canvas,
 html[data-mode="business"] .field__hud,
 html[data-mode="business"] .field__hint,
 html[data-mode="business"] .wizard-say,

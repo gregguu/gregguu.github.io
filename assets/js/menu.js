@@ -3,7 +3,7 @@
  * the warp animation off. It's a <dialog>, so focus stays inside it and Esc
  * closes it.
  *
- * When the header links and the day/night switch are showing, they fly into
+ * When the header links and the two switches are showing, they fly into
  * the menu button one by one. Only then does the menu open: it grows out of the button as a circle
  * with a glowing rim and a burst of star streaks, and its items appear one
  * after another. Closing shrinks it back into the button, then the links
@@ -20,7 +20,7 @@
 
   var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // everything in the header that tucks into the menu, left to right
-  var tuckable = Array.prototype.slice.call(document.querySelectorAll(".site-nav li, .site-header button.theme-toggle"));
+  var tuckable = Array.prototype.slice.call(document.querySelectorAll(".site-nav li, .site-header button.mode-toggle, .site-header button.theme-toggle"));
   var busy = false, tucked = [];
 
   function showing() {

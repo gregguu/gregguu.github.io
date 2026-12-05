@@ -11,6 +11,8 @@
  * switching each one on as it passes, then goes back to your pointer.
  *
  * Only with a mouse (not touch), motion allowed and the Animations switch on.
+ * Business mode keeps it (on the home page too, where the game is off), but
+ * skips the contact page fly-past.
  */
 (function () {
   "use strict";
@@ -23,8 +25,11 @@
     try { return window.ggAnimOn(); } catch (e) { return true; }
   }
   function mq(q) { return window.matchMedia && matchMedia(q).matches; }
+  function business() { return !!(window.ggBusiness && window.ggBusiness()); }
   function allowed() {
-    return mq("(pointer: fine)") && !mq("(prefers-reduced-motion: reduce)") && animOn() && !document.querySelector("[data-field]");
+    if (!mq("(pointer: fine)") || mq("(prefers-reduced-motion: reduce)")) return false;
+    if (business()) return true; // no game in business mode, so the home page gets this ship too
+    return animOn() && !document.querySelector("[data-field]");
   }
   function on(target, type, fn, opt) {
     target.addEventListener(type, fn, opt);
@@ -135,7 +140,7 @@
     trail = [];
     path = null;
 
-    var list = document.querySelector("[data-dock]");
+    var list = business() ? null : document.querySelector("[data-dock]");
     if (list) list.classList.add("is-docking"); // powered down until the ship comes by
     function begin() { // the ship shows up: from below, unless the warp brought it
       ship.shown = true;

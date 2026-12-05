@@ -21,7 +21,7 @@
   function start() {
     var field = document.querySelector("[data-field]");
     if (!field) return null;
-    if (window.ggBusiness && window.ggBusiness()) return null; // business mode: the projects are a plain grid of cards (main.css)
+    if (window.ggBusiness && window.ggBusiness()) return calmField(field); // business mode: no game (see below)
     var dead = false, offs = [];
     function on(target, type, fn, opt) {
       target.addEventListener(type, fn, opt);
@@ -2100,6 +2100,117 @@
       delete window.ggShipPark;
       delete window.ggShipPosition;
       delete window.ggField;
+    };
+  }
+
+  // ---------- Business mode ----------
+  // No game: the projects are a plain grid of cards (main.css) and the ship is
+  // only the pointer (cursor.js), never shooting. Behind the page, a handful of
+  // asteroids drift, barely moving. The Space Raider card plays its clip like a GIF.
+  function calmField(field) {
+    var canvas = field.querySelector(".field__canvas"), ctx = canvas.getContext("2d");
+    var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var dpr = 1, W = 0, H = 0, rocks = [], raf = 0, last = 0, seen = true, offs = [], ink = null, inkAt = 0;
+    function on(t, type, fn, opt) { t.addEventListener(type, fn, opt); offs.push(function () { t.removeEventListener(type, fn, opt); }); }
+    function fancy() { return !!(window.ggArt && window.ggArt.detailed()); }
+    function colours() { // read from the theme now and then, not every frame
+      var now = Date.now();
+      if (!ink || now - inkAt > 1000) {
+        var css = getComputedStyle(document.documentElement);
+        ink = { rock: css.getPropertyValue("--game-rock").trim() || "#5A6478", edge: css.getPropertyValue("--game-rock-edge").trim() || "#2A3142" };
+        inkAt = now;
+      }
+      return ink;
+    }
+    function size() {
+      var oldW = W, oldH = H;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = field.clientWidth; H = field.clientHeight;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      if (oldW && oldH) rocks.forEach(function (r) { r.x *= W / oldW; r.y *= H / oldH; });
+    }
+    function make() {
+      var n = Math.max(6, Math.min(12, Math.round(W * H / 110000)));
+      for (var i = 0; i < n; i++) {
+        var a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 6; // a few pixels a second
+        var pts = [];
+        for (var k = 0; k < 10; k++) pts.push(0.74 + Math.random() * 0.3);
+        rocks.push({ x: Math.random() * W, y: Math.random() * H, r: 8 + Math.random() * 14, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          rot: Math.random() * 6.3, spin: (Math.random() < 0.5 ? -1 : 1) * (0.03 + Math.random() * 0.09), pts: pts, art: (Math.random() * 64) | 0 });
+      }
+    }
+    function draw() {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      var art = fancy() ? window.ggArt : null, c = colours();
+      ctx.globalAlpha = 0.55;
+      rocks.forEach(function (r) {
+        if (art && art.rocksSmall.length) return art.draw(ctx, art.rocksSmall[r.art % art.rocksSmall.length], r.x, r.y, r.r * 2.5, r.rot);
+        ctx.save();
+        ctx.translate(r.x, r.y);
+        ctx.rotate(r.rot);
+        ctx.beginPath();
+        r.pts.forEach(function (p, i) {
+          var a = (i / r.pts.length) * Math.PI * 2;
+          if (i) ctx.lineTo(Math.cos(a) * r.r * p, Math.sin(a) * r.r * p); else ctx.moveTo(Math.cos(a) * r.r * p, Math.sin(a) * r.r * p);
+        });
+        ctx.closePath();
+        ctx.fillStyle = c.rock; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = c.edge; ctx.stroke();
+        ctx.restore();
+      });
+      ctx.globalAlpha = 1;
+    }
+    function frame(now) {
+      raf = 0;
+      var dt = Math.min(0.05, (now - last) / 1000 || 0);
+      last = now;
+      rocks.forEach(function (r) {
+        r.x += r.vx * dt; r.y += r.vy * dt; r.rot += r.spin * dt;
+        var m = r.r * 1.4; // off one edge, back in from the other
+        if (r.x < -m) r.x = W + m; else if (r.x > W + m) r.x = -m;
+        if (r.y < -m) r.y = H + m; else if (r.y > H + m) r.y = -m;
+      });
+      draw();
+      go();
+    }
+    function go() { if (!raf && !still && seen && !document.hidden) raf = requestAnimationFrame(function (t) { last = last || t; frame(t); }); }
+
+    size(); make(); draw();
+    if (window.ggArt) window.ggArt.onReady(draw);
+    if ("ResizeObserver" in window) {
+      var ro = new ResizeObserver(function () { size(); draw(); });
+      ro.observe(field);
+      offs.push(function () { ro.disconnect(); });
+    }
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (es) { seen = es[0].isIntersecting; last = 0; go(); });
+      io.observe(field);
+      offs.push(function () { io.disconnect(); });
+    }
+    on(document, "visibilitychange", function () { last = 0; go(); });
+
+    // the gameplay clip on its card: plays (muted, looping) while it's on screen
+    var clips = Array.prototype.slice.call(field.querySelectorAll("video[data-clip]"));
+    if (clips.length && !still && "IntersectionObserver" in window) {
+      var vo = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          var v = e.target;
+          if (e.isIntersecting) {
+            if (!v.src) v.src = v.getAttribute("data-clip");
+            var p = v.play();
+            if (p && p.catch) p.catch(function () {});
+          } else v.pause();
+        });
+      }, { threshold: 0.25 });
+      clips.forEach(function (v) { vo.observe(v); });
+      offs.push(function () { vo.disconnect(); clips.forEach(function (v) { v.pause(); }); });
+    }
+    go();
+    return function () {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      offs.forEach(function (off) { off(); });
     };
   }
 

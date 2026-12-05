@@ -45,6 +45,7 @@
   // Each page gets one roll of the dice.
   function plan() {
     clearTimeout(timer);
+    if (window.ggBusiness && window.ggBusiness()) return; // no dog in business mode
     if (dog || !rested() || Math.random() > CHANCE) return;
     timer = setTimeout(come, 5000 + Math.random() * 15000);
   }
